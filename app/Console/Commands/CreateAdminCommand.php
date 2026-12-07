@@ -19,8 +19,8 @@ class CreateAdminCommand extends Command
 
     public function handle(): int
     {
-        if (User::query()->where('role', User::ROLE_ADMIN)->exists() && ! $this->option('email')) {
-            $this->warn('An administrator already exists. Sign in through CampusVote.');
+        if (User::query()->where('role', User::ROLE_ADMIN)->exists()) {
+            $this->info('Administrator already exists. Sign in through CampusVote.');
 
             return self::SUCCESS;
         }

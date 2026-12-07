@@ -35,7 +35,7 @@ CampusVote is a college-project voting demo with separate admin and voter journe
   </tr>
   <tr>
     <td><img src="docs/assets/icons/admin.svg" alt="Admin tools" width="48"></td>
-    <td><strong>Admin workspace</strong><br>Manage elections and candidates, approve or revoke voters, verify CampusVote Voter IDs, assign election eligibility, review aggregate turnout, and release results after closing.</td>
+    <td><strong>Admin workspace</strong><br>Manage elections, rules, and candidates; approve or revoke voters; verify CampusVote Voter IDs; publish in-app announcements; review election health, audit logs, and aggregate turnout; export CSVs; and release results after closing.</td>
   </tr>
   <tr>
     <td><img src="docs/assets/icons/results.svg" alt="Results" width="48"></td>
@@ -47,7 +47,7 @@ CampusVote is a college-project voting demo with separate admin and voter journe
   </tr>
   <tr>
     <td><img src="docs/assets/icons/interface.svg" alt="Interface" width="48"></td>
-    <td><strong>Accessible tactile interface</strong><br>Responsive Neo-Brutalist styling, physical press-down buttons, keyboard focus states, reduced-motion support, and optional muted-by-default click sound.</td>
+    <td><strong>Accessible tactile interface</strong><br>Responsive Neo-Brutalist styling, physical press-down buttons, live Asia/Kolkata (IST) header clock, keyboard focus states, reduced-motion support, and an optional muted-by-default tactile click sound.</td>
   </tr>
 </table>
 
@@ -151,7 +151,7 @@ php artisan migrate
 php artisan campusvote:create-admin
 ~~~
 
-The command prompts for the administrator's name, institutional email, and password.
+The command is a one-time bootstrap step that prompts for the initial administrator's name, institutional email, and password (6–10 characters). If an administrator already exists, it exits cleanly without creating another account.
 
 ### 6. Start the local server
 
@@ -166,8 +166,8 @@ Open <http://127.0.0.1:8000> and sign in with the administrator account you crea
 | Role | Main capabilities |
 |---|---|
 | Public visitor | View published elections and sign in or register when registration is enabled |
-| Pending voter | Sign in after account creation, but wait for administrator approval before voting |
-| Approved voter | View assigned elections, cast one vote in an open election, and view participation history |
+| Pending voter | Registered account awaiting administrator approval; cannot sign in, view a Voter ID, or vote until approved |
+| Approved voter | View assigned elections and announcements, view or print their CampusVote Voter ID, cast one vote in an open election, and view participation history |
 | Administrator | Create and manage elections, candidates, voter approval, eligibility, turnout, and result release |
 
 Registration can be toggled with <code>ALLOW_VOTER_REGISTRATION</code>. Approval and eligibility are checked on the server for protected actions.
@@ -188,12 +188,15 @@ This reduces direct linkage between voter accounts and ballot choices in the app
 
 - Server-side validation and authorization for protected actions
 - Laravel CSRF protection and password hashing
-- Login throttling and session-based authentication
+- Login throttling, session regeneration on login, and session revocation on approval removal
 - Parameterized queries through Laravel's database layer
 - Database uniqueness and transaction safeguards for one-vote enforcement
+- Verified raster image uploads stored privately and served only to authorized users
+- CSV formula-injection sanitization on admin exports
+- Security headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`)
 - Environment variables for secrets and deployment configuration
 - Audit records for administrative actions without candidate selections
-- Production error handling with <code>APP_DEBUG=false</code>
+- Production error handling with `APP_DEBUG=false`
 
 <h2><img src="docs/assets/icons/testing.svg" alt="Testing" width="32" align="absmiddle"> Tests</h2>
 
@@ -246,15 +249,15 @@ Do not seed demo data or use real voter/election records for a public demonstrat
 
 | Path | Purpose |
 |---|---|
-| <code>app/Http/Controllers/Admin</code> | Election, candidate, voter, and dashboard actions |
-| <code>app/Http/Controllers/Voter</code> | Voter dashboard, ballot submission, and participation history |
-| <code>app/Models</code> | Users, elections, candidates, ballots, participation, and audit records |
-| <code>app/Console/Commands</code> | First-administrator setup command |
+| <code>app/Http/Controllers/Admin</code> | Election, candidate, voter, announcement, audit log, CSV export, and dashboard actions |
+| <code>app/Http/Controllers/Voter</code> | Voter dashboard, digital Voter ID card, ballot submission, and participation history |
+| <code>app/Models</code> | Users, elections, candidates, announcements, ballots, participation, and audit records |
+| <code>app/Console/Commands</code> | One-time first-administrator bootstrap command |
 | <code>database/migrations</code> | MySQL schema and constraints |
-| <code>database/seeders</code> | Empty default seeder and explicit local demo seeder |
+| <code>database/seeders</code> | Empty default seeder (no demo or credential records) |
 | <code>resources/views</code> | Blade pages for public, admin, and voter flows |
-| <code>public/css/campusvote.css</code> | Responsive Neo-Brutalist styles and interaction states |
-| <code>public/js/campusvote.js</code> | Sound toggle, physical pressed state, navigation, and dialogs |
+| <code>public/css/campusvote.css</code> | Responsive Neo-Brutalist styles, print rules, and interaction states |
+| <code>public/js/campusvote.js</code> | Live IST clock, sound toggle, physical pressed state, navigation, and dialogs |
 | <code>public/images</code> | CampusVote WebP logo and favicon mascot |
 | <code>railway.json</code> | Railway build, start, migration, and health-check configuration |
 | <code>docs/assets/icons</code> | Custom SVG icon set used in this README |

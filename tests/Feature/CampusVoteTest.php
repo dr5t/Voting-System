@@ -51,6 +51,20 @@ class CampusVoteTest extends TestCase
         $longSecret = Str::random(11);
 
         $this->artisan('campusvote:create-admin', [
+            '--name' => 'Short Pass',
+            '--email' => 'short@campus.edu',
+            '--password' => $shortSecret,
+        ])->assertExitCode(1);
+
+        $this->artisan('campusvote:create-admin', [
+            '--name' => 'Long Pass Officer',
+            '--email' => 'longceo@campus.edu',
+            '--password' => $longSecret,
+        ])->assertExitCode(1);
+
+        $this->assertDatabaseCount('users', 0);
+
+        $this->artisan('campusvote:create-admin', [
             '--name' => 'Chief Election Officer',
             '--email' => 'ceo@campus.edu',
             '--password' => $validSecret,
@@ -61,27 +75,42 @@ class CampusVoteTest extends TestCase
             'role' => User::ROLE_ADMIN,
             'is_approved' => true,
         ]);
-
-        $this->artisan('campusvote:create-admin', [
-            '--name' => 'Long Pass Officer',
-            '--email' => 'longceo@campus.edu',
-            '--password' => $longSecret,
-        ])->assertExitCode(1);
-
-        $this->artisan('campusvote:create-admin', [
-            '--name' => 'Short Pass',
-            '--email' => 'short@campus.edu',
-            '--password' => $shortSecret,
-        ])->assertExitCode(1);
     }
 
-    public function test_admin_setup_command_does_not_prompt_when_an_admin_exists(): void
+    public function test_admin_setup_command_does_not_prompt_or_create_when_admin_exists(): void
     {
         $this->makeAdmin();
 
-        $this->artisan('campusvote:create-admin')->assertExitCode(0);
+        $this->artisan('campusvote:create-admin')
+            ->expectsOutput('Administrator already exists. Sign in through CampusVote.')
+            ->assertExitCode(0);
+
+        $this->artisan('campusvote:create-admin', [
+            '--name' => 'Second Admin',
+            '--email' => 'second@campus.edu',
+            '--password' => Str::password(8),
+        ])
+            ->expectsOutput('Administrator already exists. Sign in through CampusVote.')
+            ->assertExitCode(0);
 
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_normal_startup_configs_do_not_invoke_admin_creation_or_demo_seeding(): void
+    {
+        $composer = json_decode(file_get_contents(base_path('composer.json')), true);
+        $railway = json_decode(file_get_contents(base_path('railway.json')), true);
+
+        $devScripts = implode(' ', $composer['scripts']['dev'] ?? []);
+        $setupScripts = implode(' ', $composer['scripts']['setup'] ?? []);
+        $railwayStart = (string) ($railway['deploy']['startCommand'] ?? '');
+        $railwayPreDeploy = implode(' ', $railway['deploy']['preDeployCommand'] ?? []);
+
+        foreach ([$devScripts, $setupScripts, $railwayStart, $railwayPreDeploy] as $commandText) {
+            $this->assertStringNotContainsString('campusvote:create-admin', $commandText);
+            $this->assertStringNotContainsString('DemoSeeder', $commandText);
+            $this->assertStringNotContainsString('db:seed', $commandText);
+        }
     }
 
     public function test_password_policy_enforces_6_to_10_characters_and_allows_legacy_login(): void
