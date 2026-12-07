@@ -118,7 +118,14 @@ class VoterController extends Controller
 
         DB::transaction(function () use ($request, $voter): void {
             $voter->is_approved = false;
+            $voter->setRememberToken(Str::random(60));
             $voter->save();
+
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $voter->id)
+                    ->delete();
+            }
 
             AuditLog::record(
                 $request->user(),

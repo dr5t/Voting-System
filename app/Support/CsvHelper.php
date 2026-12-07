@@ -12,7 +12,7 @@ class CsvHelper
 
         $text = (string) $value;
 
-        if ($text !== '' && preg_match('/^\s*[=+\-@]|^[\t\r]/', $text) === 1) {
+        if ($text !== '' && preg_match('/^\s*[=+\-@]|^[\t\r\n]/', $text) === 1) {
             return "'".$text;
         }
 

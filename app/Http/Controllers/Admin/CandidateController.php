@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CandidateController extends Controller
 {
@@ -26,9 +27,7 @@ class CandidateController extends Controller
         Gate::authorize('create', [Candidate::class, $election]);
 
         $validated = $this->validateCandidate($request, $election);
-        $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('candidates', 'local')
-            : null;
+        $photoPath = $this->storeVerifiedPhoto($request);
 
         try {
             DB::transaction(function () use ($request, $election, $validated, $photoPath): void {
@@ -78,9 +77,7 @@ class CandidateController extends Controller
 
         $validated = $this->validateCandidate($request, $election, $candidate);
         $oldPhotoPath = $candidate->photo_path;
-        $newPhotoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('candidates', 'local')
-            : $oldPhotoPath;
+        $newPhotoPath = $this->storeVerifiedPhoto($request) ?? $oldPhotoPath;
 
         try {
             DB::transaction(function () use ($request, $election, $candidate, $validated, $newPhotoPath): void {
@@ -168,11 +165,38 @@ class CandidateController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:120', $uniqueName],
             'department' => ['nullable', 'string', 'max:120'],
-            'photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'dimensions:max_width=4096,max_height=4096', 'max:2048'],
             'photo_url' => ['nullable', 'url:http,https', 'max:500'],
             'manifesto' => ['nullable', 'string', 'max:1000'],
             'key_points' => ['nullable', 'string', 'max:1500'],
             'display_order' => ['nullable', 'integer', 'min:0', 'max:999'],
         ]);
+    }
+
+    private function storeVerifiedPhoto(Request $request): ?string
+    {
+        if (! $request->hasFile('photo')) {
+            return null;
+        }
+
+        $file = $request->file('photo');
+        $imageInfo = @getimagesize($file->getRealPath());
+        $allowedTypes = [
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_WEBP => 'webp',
+        ];
+
+        if (! is_array($imageInfo) || ! isset($imageInfo[2]) || ! isset($allowedTypes[$imageInfo[2]])) {
+            throw ValidationException::withMessages([
+                'photo' => 'Uploaded file must be a valid JPG, PNG, or WebP raster image.',
+            ]);
+        }
+
+        return $file->storeAs(
+            'candidates',
+            bin2hex(random_bytes(16)).'.'.$allowedTypes[$imageInfo[2]],
+            'local'
+        );
     }
 }
