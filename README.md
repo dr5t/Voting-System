@@ -1,118 +1,293 @@
-# CampusVote — College Election & Voting System
 
-CampusVote is a college election and mini voting web application built with **Laravel 13**, **MySQL**, **Blade**, and responsive Neo-Brutalist CSS.
+<div align="center">
+  <img src="public/images/campusvote-logo.webp" alt="CampusVote ballot-box mascot and wordmark" width="520">
+  <p><strong>College Election &amp; Voting System</strong></p>
+  <p>A focused Laravel application for creating campus elections, managing voter eligibility, and recording one vote per eligible voter.</p>
+  <p>
+    <img src="docs/assets/icons/voting.svg" width="42" alt="Ballot icon">
+    <img src="docs/assets/icons/security.svg" width="42" alt="Security icon">
+    <img src="docs/assets/icons/admin.svg" width="42" alt="Administration icon">
+    <img src="docs/assets/icons/results.svg" width="42" alt="Results icon">
+    <img src="docs/assets/icons/privacy.svg" width="42" alt="Ballot privacy icon">
+    <img src="docs/assets/icons/interface.svg" width="42" alt="Interface icon">
+  </p>
+  <p><strong>Laravel 13 · PHP 8.3+ · MySQL · Blade</strong></p>
+</div>
 
-> **Scope Notice:** CampusVote is a college-project demo. It does **not** provide cryptographic anonymity, is **not** certified or tamper-proof against compromised server or database administrators, and is **not** suitable for real public or governmental elections.
+---
+
+## Project overview
+
+CampusVote is a college-project voting demo with separate admin and voter journeys. Admins manage elections, candidates, voter approval, eligibility, and result release. Eligible voters can review candidates, confirm one selection, and see a neutral participation receipt.
+
+> **Scope:** CampusVote is a demonstration project. It is not certified, tamper-proof, or suitable for official public elections. Its database design avoids a direct voter-to-choice link, but does not provide cryptographic anonymity.
 
 ## Features
 
-- **Public Landing Page:** Introduces CampusVote and lists published campus elections without exposing private voter or admin data.
-- **Role-Based Authentication & Approval:** Session login/logout with bcrypt password hashing, login throttling, CSRF protection, and server-side `admin` / `voter` authorization. Self-registered voter accounts remain unapproved (`is_approved = false`) until approved by an administrator.
-- **Voter Portal & My Votes:** Displays eligible elections (`Draft`, `Scheduled`, `Open`, `Closed`) in `Asia/Kolkata` (IST), two-step candidate selection and confirmation, a neutral participation receipt, and a **My Votes** participation history page that never reveals candidate choices.
-- **Admin Dashboard:** Aggregate election and turnout cards, election lifecycle controls, candidate management before voting begins, voter approval/revocation, per-election eligibility management, configurable result release after closing, and an administrative audit log.
-- **Tactile UI & Optional Sound:** Neo-Brutalist cream/black/lime/yellow interface with physical pill button press feedback, accessible confirmation dialogs, `prefers-reduced-motion` support, and a muted-by-default Web Audio click sound toggle persisted in `localStorage`.
+<table>
+  <tr>
+    <td width="64"><img src="docs/assets/icons/voting.svg" alt="Voting" width="48"></td>
+    <td><strong>Election and ballot flow</strong><br>Draft, schedule, open, and close elections; manage candidates; assign eligible voters; confirm a single selection before submission.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/icons/security.svg" alt="Security" width="48"></td>
+    <td><strong>Authentication and access control</strong><br>Admin and voter roles, pending voter approval, server-side authorization, CSRF protection, password hashing, and login throttling.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/icons/admin.svg" alt="Admin tools" width="48"></td>
+    <td><strong>Admin workspace</strong><br>Manage elections and candidates, approve or revoke voters, assign election eligibility, review aggregate turnout, and release results after closing.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/icons/results.svg" alt="Results" width="48"></td>
+    <td><strong>Results and participation</strong><br>Results are calculated from ballot records and remain hidden until release. Voters can see that they participated without seeing their candidate choice in their history.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/icons/privacy.svg" alt="Ballot privacy" width="48"></td>
+    <td><strong>Separated participation and ballot data</strong><br>Eligibility records track whether a voter has voted; ballot rows store the election and candidate without a voter ID.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/icons/interface.svg" alt="Interface" width="48"></td>
+    <td><strong>Accessible tactile interface</strong><br>Responsive Neo-Brutalist styling, physical press-down buttons, keyboard focus states, reduced-motion support, and optional muted-by-default click sound.</td>
+  </tr>
+</table>
 
-## Prerequisites
+## How it works
 
-- PHP 8.3+ (with `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json` extensions)
-- Composer
-- MySQL 8.0+ or MariaDB 10.6+
+### Voter journey
 
-## Local Setup Instructions
+1. A student registers, if registration is enabled.
+2. An administrator reviews and approves the account.
+3. The administrator assigns the voter to an election.
+4. During the election window, the voter reviews candidates and confirms one choice.
+5. CampusVote records participation separately from the ballot and shows a neutral confirmation.
 
-1. **Install PHP dependencies:**
-   ```bash
-   composer install
-   ```
+### Admin journey
 
-2. **Configure environment variables:**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
+1. Create an election with its title, description, and start/end time.
+2. Add or update candidates before voting begins.
+3. Approve voters and assign election eligibility.
+4. Open the election, monitor aggregate turnout, and close it when voting ends.
+5. Release results after closing.
 
-3. **Create a MySQL database** (for example `campusvote`) and update `.env`:
-   ```env
-   APP_ENV=local
-   APP_DEBUG=false
-   APP_URL=http://127.0.0.1:8000
-   APP_TIMEZONE=Asia/Kolkata
-   ALLOW_VOTER_REGISTRATION=true
+### Application and data flow
 
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=campusvote
-   DB_USERNAME=your_mysql_user
-   DB_PASSWORD=your_mysql_password
-   ```
-
-4. **Run database migrations:**
-   ```bash
-   php artisan migrate
-   ```
-
-5. **Create the first Administrator account:**
-   ```bash
-   php artisan campusvote:create-admin
-   ```
-   You will be prompted interactively for the admin's name, institutional email, and a strong password (minimum 10 characters with letters and numbers).
-
-6. **Run the application locally:**
-   ```bash
-   php artisan serve
-   ```
-   Open `http://127.0.0.1:8000` in your browser.
-
-7. **(Optional, Local Development Only) Load sample demo data:**
-   After creating an admin account locally, you may explicitly seed sample elections and temporary voter accounts (never run in production):
-   ```bash
-   php artisan db:seed --class=DemoSeeder
-   ```
-
-## Deploying to Railway (Laravel + MySQL)
-
-This repository includes `railway.json` configured to run `php artisan migrate --force` before deploy, cache Laravel config/routes/views on startup, serve on `$PORT`, and expose `/up` for health checks.
-
-1. **Create a Railway project** with this repository and add a **MySQL** service in the same project.
-2. **Set environment variables** on the Laravel web service:
-   ```env
-   APP_NAME=CampusVote
-   APP_ENV=production
-   APP_DEBUG=false
-   APP_KEY=<output of: php artisan key:generate --show>
-   APP_URL=https://<your-service>.up.railway.app
-   APP_TIMEZONE=Asia/Kolkata
-   ALLOW_VOTER_REGISTRATION=true
-   SESSION_DRIVER=database
-   SESSION_HTTP_ONLY=true
-   SESSION_SAME_SITE=lax
-   SESSION_SECURE_COOKIE=true
-   CACHE_STORE=database
-   QUEUE_CONNECTION=database
-
-   DB_CONNECTION=mysql
-   DB_URL=${{MySQL.MYSQL_URL}}
-   ```
-   *(If referencing discrete variables instead of `DB_URL`, map `DB_HOST=${{MySQL.MYSQLHOST}}`, `DB_PORT=${{MySQL.MYSQLPORT}}`, `DB_DATABASE=${{MySQL.MYSQLDATABASE}}`, `DB_USERNAME=${{MySQL.MYSQLUSER}}`, and `DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}`.)*
-3. **Deploy** the service; `railway.json` runs `php artisan migrate --force` automatically before starting the app.
-4. **Create the first production admin account** using Railway CLI:
-   ```bash
-   railway run php artisan campusvote:create-admin
-   ```
-   Do **not** run `DemoSeeder` in production.
-
-## Running Tests
-
-```bash
-php artisan test
+```mermaid
+flowchart LR
+    Voter["Voter browser"] --> App["Laravel application"]
+    Admin["Admin browser"] --> App
+    App --> DB[("MySQL")]
+    DB --> Participation["Election participation"]
+    DB --> Ballots["Ballot records"]
 ```
 
-## Ballot Privacy & Limitations
+The participation and ballot tables serve different purposes. The application checks eligibility and duplicate-vote status through participation records; result totals come from ballots.
 
-CampusVote separates **who voted** from **what was selected**:
-- `election_voters` stores `(election_id, user_id, has_voted)` with a unique constraint on `(election_id, user_id)` and row locking during submission so simultaneous requests cannot cast duplicate votes.
-- `ballots` stores only `(election_id, candidate_id)` with no `user_id` column and no ballot timestamps.
-- Selected candidates are never written to receipts, **My Votes**, application logs, audit logs, or validation/error messages.
+## Technology
 
-**Important Limitation:** This design avoids a direct voter-to-choice link in the application database, **but does not provide cryptographic anonymity or guarantee against database-level correlation** (such as correlating participation update timing or auto-incrementing ballot row order during low-traffic windows, or server/database query inspection).
+| Area | Implementation |
+|---|---|
+| Application | Laravel 13 |
+| Runtime | PHP 8.3 or newer |
+| Database | MySQL 8+ or MariaDB 10.6+ |
+| Views | Blade |
+| Frontend | Responsive CSS and lightweight JavaScript in <code>public/css</code> and <code>public/js</code> |
+| Local time display | Asia/Kolkata (IST) |
+| Hosting guide | Railway with Laravel and MySQL |
+
+## Requirements
+
+- PHP 8.3 or newer
+- Composer
+- MySQL 8.0+ or MariaDB 10.6+
+- PHP extensions: <code>pdo_mysql</code>, <code>mbstring</code>, <code>openssl</code>, <code>tokenizer</code>, <code>xml</code>, <code>ctype</code>, and <code>json</code>
+
+## Run locally
+
+### 1. Install dependencies
+
+~~~bash
+composer install
+~~~
+
+### 2. Create your environment file and application key
+
+~~~bash
+cp .env.example .env
+php artisan key:generate
+~~~
+
+### 3. Create a MySQL database
+
+Create a database such as <code>campusvote</code>, then set the connection values in <code>.env</code>:
+
+~~~env
+APP_NAME=CampusVote
+APP_ENV=local
+APP_DEBUG=false
+APP_URL=http://127.0.0.1:8000
+APP_TIMEZONE=Asia/Kolkata
+ALLOW_VOTER_REGISTRATION=true
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=campusvote
+DB_USERNAME=your_mysql_user
+DB_PASSWORD=your_mysql_password
+~~~
+
+Keep real credentials in your local environment only. Never commit <code>.env</code>.
+
+### 4. Run migrations
+
+~~~bash
+php artisan migrate
+~~~
+
+### 5. Create the first administrator
+
+~~~bash
+php artisan campusvote:create-admin
+~~~
+
+The command prompts for the administrator's name, institutional email, and password.
+
+### 6. Start the local server
+
+~~~bash
+php artisan serve
+~~~
+
+Open <http://127.0.0.1:8000>.
+
+### Optional local demo data
+
+The default <code>php artisan db:seed</code> does not create demo users or elections. If you specifically need sample records for a local demonstration, run:
+
+~~~bash
+php artisan db:seed --class=DemoSeeder
+~~~
+
+Use sample data only in a local or isolated development database. Do not run the demo seeder in production. Remove temporary records or reset only the disposable test database after the demo.
+
+## Roles and permissions
+
+| Role | Main capabilities |
+|---|---|
+| Public visitor | View published elections and sign in or register when registration is enabled |
+| Pending voter | Sign in after account creation, but wait for administrator approval before voting |
+| Approved voter | View assigned elections, cast one vote in an open election, and view participation history |
+| Administrator | Create and manage elections, candidates, voter approval, eligibility, turnout, and result release |
+
+Registration can be toggled with <code>ALLOW_VOTER_REGISTRATION</code>. Approval and eligibility are checked on the server for protected actions.
+
+## Ballot privacy and integrity
+
+CampusVote uses separate records for voter participation and ballot choice:
+
+- <code>election_voters</code> stores election eligibility and participation, with one participation row per voter per election.
+- <code>ballots</code> stores the election and selected candidate, without a voter ID or individual ballot timestamp.
+- Vote submission runs within a database transaction and locks the participation row before accepting a ballot.
+- Receipts, voter history, validation messages, and audit logs do not expose a selected candidate.
+- Results are computed from stored ballots, not from client-provided totals.
+
+This reduces direct linkage between voter accounts and ballot choices in the application schema. It does **not** guarantee cryptographic anonymity: database administrators, timing correlation, or access to the running server may still reveal information. Do not use this project for official public elections.
+
+## Security practices
+
+- Server-side validation and authorization for protected actions
+- Laravel CSRF protection and password hashing
+- Login throttling and session-based authentication
+- Parameterized queries through Laravel's database layer
+- Database uniqueness and transaction safeguards for one-vote enforcement
+- Environment variables for secrets and deployment configuration
+- Audit records for administrative actions without candidate selections
+- Production error handling with <code>APP_DEBUG=false</code>
+
+## Tests
+
+Run the automated suite with:
+
+~~~bash
+php artisan test
+~~~
+
+Keep tests pointed at an isolated test database. Do not run destructive commands such as <code>php artisan migrate:fresh</code> against a database containing real election data.
+
+## Deploy to Railway
+
+The repository includes <code>railway.json</code>. It runs migrations before deployment, prepares Laravel caches at startup, serves the app on Railway's assigned port, and uses Laravel's <code>/up</code> health endpoint.
+
+1. Push the project to a GitHub repository and create a Railway project from that repository.
+2. Add a MySQL service to the Railway project.
+3. Set the Laravel service variables:
+
+~~~env
+APP_NAME=CampusVote
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=<generate with php artisan key:generate --show>
+APP_URL=https://<your-service>.up.railway.app
+APP_TIMEZONE=Asia/Kolkata
+ALLOW_VOTER_REGISTRATION=true
+SESSION_DRIVER=database
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+SESSION_SECURE_COOKIE=true
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+DB_CONNECTION=mysql
+DB_URL=${{MySQL.MYSQL_URL}}
+~~~
+
+If the Railway MySQL service has a different name, update the variable reference. You can also set the database connection fields individually using Railway's MySQL variables.
+
+4. Deploy. The configured pre-deploy command applies migrations.
+5. Create the production administrator through Railway CLI:
+
+~~~bash
+railway run php artisan campusvote:create-admin
+~~~
+
+Do not seed demo data or use real voter/election records for a public demonstration. Set spending limits and review Railway's current plan before hosting.
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| <code>app/Http/Controllers/Admin</code> | Election, candidate, voter, and dashboard actions |
+| <code>app/Http/Controllers/Voter</code> | Voter dashboard, ballot submission, and participation history |
+| <code>app/Models</code> | Users, elections, candidates, ballots, participation, and audit records |
+| <code>app/Console/Commands</code> | First-administrator setup command |
+| <code>database/migrations</code> | MySQL schema and constraints |
+| <code>database/seeders</code> | Empty default seeder and explicit local demo seeder |
+| <code>resources/views</code> | Blade pages for public, admin, and voter flows |
+| <code>public/css/campusvote.css</code> | Responsive Neo-Brutalist styles and interaction states |
+| <code>public/js/campusvote.js</code> | Sound toggle, physical pressed state, navigation, and dialogs |
+| <code>public/images</code> | CampusVote WebP logo and favicon mascot |
+| <code>railway.json</code> | Railway build, start, migration, and health-check configuration |
+| <code>docs/assets/icons</code> | Custom SVG icon set used in this README |
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Database connection error | Confirm MySQL is running and <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_DATABASE</code>, username, and password match the database |
+| Application key missing | Run <code>php artisan key:generate</code> locally, or configure <code>APP_KEY</code> in Railway |
+| No elections appear publicly | Create an election and publish/open it through the admin dashboard |
+| Voter cannot cast a ballot | Confirm the account is approved, assigned to that election, and the election is open |
+| Results are not visible | Close the election and release results from the admin workflow |
+| Old styles still appear | Clear the browser cache or hard refresh; static CSS is served from <code>public/css/campusvote.css</code> |
+| Routes or views appear stale after deployment | Review the Railway deploy logs and clear/rebuild Laravel caches if needed |
+| Optional sounds do not play | Enable the on-page sound toggle; browsers require a user interaction before audio can play |
+
+## Custom SVG icon set
+
+The README uses locally stored, custom SVG illustrations in <code>docs/assets/icons</code>. They follow the CampusVote cream, ink, lime, and yellow palette and avoid external icon services or emoji glyphs.
+
+---
+
+<div align="center">
+  <strong>CampusVote</strong><br>
+  College Election &amp; Voting System · Asia/Kolkata (IST)
+</div>
