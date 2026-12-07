@@ -778,3 +778,131 @@ th {
         transform: none;
     }
 }
+
+.voter-id-card {
+    max-width: 600px;
+    background: var(--cream-card);
+    border: 3px solid var(--ink);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    box-shadow: 6px 6px 0 var(--ink);
+}
+
+.voter-id-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.9rem 1rem;
+    margin: -1.5rem -1.5rem 1.25rem;
+    background: var(--yellow);
+    border-bottom: 3px solid var(--ink);
+    border-radius: 15px 15px 0 0;
+}
+
+.voter-id-kicker {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.voter-id-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem 1.25rem;
+    margin: 0;
+}
+
+.voter-id-grid dt {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 0.2rem;
+}
+
+.voter-id-grid dd {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 700;
+    word-break: break-word;
+}
+
+.voter-id-name {
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.voter-id-code {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    background: var(--lime);
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+}
+
+.voter-id-disclaimer {
+    margin: 1.25rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 2px dashed var(--ink);
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.print-body {
+    background: var(--cream);
+    padding: 2rem 1rem;
+}
+
+.print-wrap {
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+@media print {
+    body,
+    .print-body {
+        background: #ffffff;
+        padding: 0;
+    }
+
+    .sidebar,
+    .mobile-bar,
+    .mobile-drawer,
+    .footer,
+    .no-print,
+    .modal-backdrop {
+        display: none !important;
+    }
+
+    .app-shell {
+        display: block;
+    }
+
+    .main-area,
+    .print-wrap {
+        padding: 0;
+        margin: 0;
+        max-width: none;
+    }
+
+    .voter-id-card {
+        box-shadow: none;
+        background: #ffffff;
+        margin: 0 auto;
+        break-inside: avoid;
+    }
+
+    .voter-id-header,
+    .voter-id-code,
+    .badge {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

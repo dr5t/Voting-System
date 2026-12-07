@@ -33,6 +33,7 @@
                 <a href="{{ route('admin.voters.index') }}" class="nav-pill {{ request()->routeIs('admin.voters.*') ? 'active' : '' }}">Voters &amp; Approvals</a>
             @else
                 <a href="{{ route('voter.dashboard') }}" class="nav-pill {{ request()->routeIs('voter.dashboard') || request()->routeIs('voter.elections.*') ? 'active' : '' }}">Elections</a>
+                <a href="{{ route('voter.card.show') }}" class="nav-pill {{ request()->routeIs('voter.card.*') ? 'active' : '' }}">My Voter ID</a>
                 <a href="{{ route('voter.my-votes') }}" class="nav-pill {{ request()->routeIs('voter.my-votes') ? 'active' : '' }}">My Votes</a>
             @endif
             <a href="{{ route('home') }}" class="nav-pill {{ request()->routeIs('home') ? 'active' : '' }}">Public Home</a>
@@ -65,6 +66,7 @@
                         <a href="{{ route('admin.voters.index') }}" class="nav-pill {{ request()->routeIs('admin.voters.*') ? 'active' : '' }}">Voters &amp; Approvals</a>
                     @else
                         <a href="{{ route('voter.dashboard') }}" class="nav-pill {{ request()->routeIs('voter.dashboard') || request()->routeIs('voter.elections.*') ? 'active' : '' }}">Elections</a>
+                        <a href="{{ route('voter.card.show') }}" class="nav-pill {{ request()->routeIs('voter.card.*') ? 'active' : '' }}">My Voter ID</a>
                         <a href="{{ route('voter.my-votes') }}" class="nav-pill {{ request()->routeIs('voter.my-votes') ? 'active' : '' }}">My Votes</a>
                     @endif
                     <a href="{{ route('home') }}" class="nav-pill {{ request()->routeIs('home') ? 'active' : '' }}">Public Home</a>

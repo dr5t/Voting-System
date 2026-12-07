@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\Voter\DashboardController as VoterDashboardController;
 use App\Http\Controllers\Voter\VoteController;
+use App\Http\Controllers\Voter\VoterCardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicController::class, 'index'])->name('home');
@@ -56,6 +57,8 @@ Route::prefix('voter')
     ->middleware(['auth', 'role:voter'])
     ->group(function () {
         Route::get('/', [VoterDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/voter-id', [VoterCardController::class, 'show'])->name('card.show');
+        Route::get('/voter-id/print', [VoterCardController::class, 'print'])->name('card.print');
         Route::get('/my-votes', [VoteController::class, 'myVotes'])->name('my-votes');
         Route::get('/elections/{election}', [VoteController::class, 'show'])->name('elections.show');
         Route::post('/elections/{election}/vote', [VoteController::class, 'store'])->name('elections.vote');

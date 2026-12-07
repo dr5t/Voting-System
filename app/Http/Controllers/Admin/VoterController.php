@@ -16,7 +16,7 @@ use Illuminate\View\View;
 
 class VoterController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         $voters = User::query()
             ->where('role', User::ROLE_VOTER)
@@ -25,7 +25,24 @@ class VoterController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('admin.voters.index', compact('voters'));
+        $verifiedCardQuery = null;
+        $verifiedVoter = null;
+
+        if ($request->filled('verify_card')) {
+            $validated = $request->validate([
+                'verify_card' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9-]+$/'],
+            ]);
+
+            $verifiedCardQuery = Str::upper(trim($validated['verify_card']));
+
+            $verifiedVoter = User::query()
+                ->where('role', User::ROLE_VOTER)
+                ->where('is_approved', true)
+                ->where('voter_card_number', $verifiedCardQuery)
+                ->first(['name', 'student_id', 'email', 'voter_card_number', 'voter_card_issued_at', 'is_approved']);
+        }
+
+        return view('admin.voters.index', compact('voters', 'verifiedCardQuery', 'verifiedVoter'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -47,6 +64,7 @@ class VoterController extends Controller
         $voter->is_approved = true;
         $voter->email_verified_at = now();
         $voter->save();
+        $voter->ensureVoterCardNumber();
 
         AuditLog::record(
             $request->user(),
@@ -70,6 +88,7 @@ class VoterController extends Controller
         $voter->is_approved = true;
         $voter->email_verified_at ??= now();
         $voter->save();
+        $voter->ensureVoterCardNumber();
 
         AuditLog::record(
             $request->user(),

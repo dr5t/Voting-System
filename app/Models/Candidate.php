@@ -13,7 +13,9 @@ use Illuminate\Support\Str;
     'name',
     'department',
     'photo_url',
+    'photo_path',
     'manifesto',
+    'key_points',
     'display_order',
 ])]
 class Candidate extends Model
@@ -38,10 +40,27 @@ class Candidate extends Model
 
     public function safePhotoUrl(): ?string
     {
+        if ($this->photo_path) {
+            return route('candidates.photo', $this);
+        }
+
         if (! $this->photo_url) {
             return null;
         }
 
         return Str::startsWith($this->photo_url, ['https://', 'http://']) ? $this->photo_url : null;
+    }
+
+    public function keyPointsList(): array
+    {
+        if (! $this->key_points) {
+            return [];
+        }
+
+        return collect(preg_split('/\r\n|\r|\n/', $this->key_points) ?: [])
+            ->map(fn (string $line) => trim(ltrim($line, "-* \t")))
+            ->filter(fn (string $line) => $line !== '')
+            ->values()
+            ->all();
     }
 }

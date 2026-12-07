@@ -35,7 +35,7 @@ CampusVote is a college-project voting demo with separate admin and voter journe
   </tr>
   <tr>
     <td><img src="docs/assets/icons/admin.svg" alt="Admin tools" width="48"></td>
-    <td><strong>Admin workspace</strong><br>Manage elections and candidates, approve or revoke voters, assign election eligibility, review aggregate turnout, and release results after closing.</td>
+    <td><strong>Admin workspace</strong><br>Manage elections and candidates, approve or revoke voters, verify CampusVote Voter IDs, assign election eligibility, review aggregate turnout, and release results after closing.</td>
   </tr>
   <tr>
     <td><img src="docs/assets/icons/results.svg" alt="Results" width="48"></td>
@@ -56,10 +56,11 @@ CampusVote is a college-project voting demo with separate admin and voter journe
 ### Voter journey
 
 1. A student registers, if registration is enabled.
-2. An administrator reviews and approves the account.
-3. The administrator assigns the voter to an election.
-4. During the election window, the voter reviews candidates and confirms one choice.
-5. CampusVote records participation separately from the ballot and shows a neutral confirmation.
+2. An administrator reviews and approves the account, issuing a unique CampusVote Voter ID.
+3. The approved voter can view or print/save their CampusVote Voter ID as PDF from the voter dashboard.
+4. The administrator assigns the voter to an election.
+5. During the election window, the voter reviews candidates and confirms one choice.
+6. CampusVote records participation separately from the ballot and shows a neutral confirmation.
 
 ### Admin journey
 

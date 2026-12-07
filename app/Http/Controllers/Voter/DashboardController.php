@@ -13,6 +13,10 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
+        if ($user->canAccessVoterCard()) {
+            $user->ensureVoterCardNumber();
+        }
+
         $elections = Election::query()
             ->where('status', '!=', Election::STATUS_DRAFT)
             ->whereHas('electionVoters', fn ($query) => $query->where('user_id', $user->id))
