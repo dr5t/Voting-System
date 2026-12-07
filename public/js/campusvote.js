@@ -247,4 +247,53 @@
             window.print();
         });
     });
+
+    const clockTimeEl = document.querySelector('[data-clock-time]');
+    const clockDateEl = document.querySelector('[data-clock-date]');
+    if (clockTimeEl && clockDateEl) {
+        const timeFormatter = new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true,
+        });
+        const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            weekday: 'short',
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+        });
+        const isoPartsFormatter = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hourCycle: 'h23',
+        });
+
+        const updateClock = () => {
+            const now = new Date();
+            const parts = {};
+            for (const part of isoPartsFormatter.formatToParts(now)) {
+                if (part.type !== 'literal') {
+                    parts[part.type] = part.value;
+                }
+            }
+            const isoDate = `${parts.year}-${parts.month}-${parts.day}`;
+            const isoDateTime = `${isoDate}T${parts.hour}:${parts.minute}:${parts.second}+05:30`;
+
+            clockTimeEl.textContent = `${timeFormatter.format(now).toUpperCase()} IST`;
+            clockTimeEl.setAttribute('datetime', isoDateTime);
+            clockDateEl.textContent = dateFormatter.format(now);
+            clockDateEl.setAttribute('datetime', isoDate);
+        };
+
+        updateClock();
+        window.setInterval(updateClock, 1000);
+    }
 })();

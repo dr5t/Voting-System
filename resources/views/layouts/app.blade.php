@@ -120,9 +120,7 @@
 
             @yield('content')
 
-            <footer class="footer">
-                CampusVote — College Election &amp; Voting System · Times shown in Asia/Kolkata (IST)
-            </footer>
+            @include('partials.footer')
         </main>
     </div>
 @else
@@ -166,9 +164,7 @@
             @yield('content')
         </main>
 
-        <footer class="footer">
-            CampusVote — College Election &amp; Voting System · College Project Demo · Times in Asia/Kolkata (IST)
-        </footer>
+        @include('partials.footer')
     </div>
 @endauth
 
