@@ -48,7 +48,7 @@ class CampusVoteTest extends TestCase
         $this->artisan('campusvote:create-admin', [
             '--name' => 'Chief Election Officer',
             '--email' => 'ceo@campus.edu',
-            '--password' => 'StrongPass123',
+            '--password' => '1234',
         ])->assertExitCode(0);
 
         $this->assertDatabaseHas('users', [
@@ -56,6 +56,55 @@ class CampusVoteTest extends TestCase
             'role' => User::ROLE_ADMIN,
             'is_approved' => true,
         ]);
+
+        $this->artisan('campusvote:create-admin', [
+            '--name' => 'Short Pass',
+            '--email' => 'short@campus.edu',
+            '--password' => '123',
+        ])->assertExitCode(1);
+
+        $this->artisan('campusvote:create-admin', [
+            '--name' => 'Long Pass',
+            '--email' => 'long@campus.edu',
+            '--password' => '12345678901',
+        ])->assertExitCode(1);
+    }
+
+    public function test_password_allows_4_to_10_arbitrary_chars_and_rejects_outside_range(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->post('/register', [
+            'name' => 'Too Short',
+            'email' => 'tooshort@campus.edu',
+            'password' => 'abc',
+            'password_confirmation' => 'abc',
+        ])->assertSessionHasErrors('password');
+
+        $this->post('/register', [
+            'name' => 'Too Long',
+            'email' => 'toolong@campus.edu',
+            'password' => 'abcdefghijk',
+            'password_confirmation' => 'abcdefghijk',
+        ])->assertSessionHasErrors('password');
+
+        $this->post('/register', [
+            'name' => 'Digits Only',
+            'email' => 'digits@campus.edu',
+            'password' => '9087',
+            'password_confirmation' => '9087',
+        ])->assertRedirect(route('login'));
+
+        $this->actingAs($admin)
+            ->post('/admin/voters', [
+                'name' => 'Mixed Chars',
+                'email' => 'mixed@campus.edu',
+                'password' => 'a@12#z',
+            ])
+            ->assertRedirect(route('admin.voters.index'));
+
+        $this->assertDatabaseHas('users', ['email' => 'digits@campus.edu']);
+        $this->assertDatabaseHas('users', ['email' => 'mixed@campus.edu']);
     }
 
     public function test_self_registered_voter_requires_admin_approval_before_login(): void

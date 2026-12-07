@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -122,7 +121,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'student_id' => ['nullable', 'string', 'max:50', 'unique:users,student_id'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)->letters()->numbers()],
+            'password' => ['required', 'string', 'confirmed', 'min:4', 'max:10'],
         ]);
 
         $voter = new User([

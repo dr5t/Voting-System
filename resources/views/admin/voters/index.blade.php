@@ -64,8 +64,8 @@
             </div>
 
             <div class="form-group">
-                <label for="password">Initial Password (min 8 chars, letters &amp; numbers)</label>
-                <input id="password" type="password" name="password" required>
+                <label for="password">Initial Password (4 to 10 characters)</label>
+                <input id="password" type="password" name="password" minlength="4" maxlength="10" required>
             </div>
 
             <button type="submit" class="btn btn-lime">Create &amp; Approve Voter</button>
