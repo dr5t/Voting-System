@@ -204,7 +204,7 @@ This reduces direct linkage between voter accounts and ballot choices in the app
 - Audit records for administrative actions without candidate selections
 - Production error handling with <code>APP_DEBUG=false</code>
 
-## Tests
+<h2><img src="docs/assets/icons/testing.svg" alt="Testing" width="32" align="absmiddle"> Tests</h2>
 
 Run the automated suite with:
 
@@ -214,7 +214,7 @@ php artisan test
 
 Keep tests pointed at an isolated test database. Do not run destructive commands such as <code>php artisan migrate:fresh</code> against a database containing real election data.
 
-## Deploy to Railway
+<h2><img src="docs/assets/icons/deployment.svg" alt="Deployment" width="32" align="absmiddle"> Deploy to Railway</h2>
 
 The repository includes <code>railway.json</code>. It runs migrations before deployment, prepares Laravel caches at startup, serves the app on Railway's assigned port, and uses Laravel's <code>/up</code> health endpoint.
 
