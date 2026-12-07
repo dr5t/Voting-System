@@ -168,7 +168,7 @@ class CampusVoteTest extends TestCase
             'description' => 'Updated',
             'starts_at' => now()->format('Y-m-d\TH:i'),
             'ends_at' => now()->addDays(3)->format('Y-m-d\TH:i'),
-            'result_visibility' => Election::VISIBILITY_ALWAYS,
+            'result_visibility' => Election::VISIBILITY_AFTER_CLOSE,
         ])->assertSessionHasErrors('election');
 
         $this->actingAs($admin)->put("/admin/elections/{$election->id}/candidates/{$candidate->id}", [
@@ -256,7 +256,7 @@ class CampusVoteTest extends TestCase
         $this->actingAs($eligibleVoter)
             ->get("/voter/elections/{$election->id}")
             ->assertOk()
-            ->assertSee('Results are currently hidden');
+            ->assertSee('Results have not been released');
 
         $this->actingAs($admin)
             ->post("/admin/elections/{$election->id}/release-results")

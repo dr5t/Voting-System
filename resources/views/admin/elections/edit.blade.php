@@ -19,8 +19,13 @@
         </div>
 
         <div class="form-group">
-            <label for="description">Description</label>
+            <label for="description">Description / Purpose</label>
             <textarea id="description" name="description" required maxlength="2000">{{ old('description', $election->description) }}</textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="rules">Election Rules &amp; Instructions (Optional)</label>
+            <textarea id="rules" name="rules" maxlength="2000">{{ old('rules', $election->rules) }}</textarea>
         </div>
 
         <div class="grid-2">
@@ -36,7 +41,7 @@
         </div>
 
         <div class="form-group">
-            <label for="result_visibility">Result Visibility</label>
+            <label for="result_visibility">Result Release Policy</label>
             <select id="result_visibility" name="result_visibility" required>
                 @foreach($visibilityOptions as $value => $label)
                     <option value="{{ $value }}" @selected(old('result_visibility', $election->result_visibility) === $value)>{{ $label }}</option>

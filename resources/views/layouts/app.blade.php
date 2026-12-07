@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="{{ asset('css/campusvote.css') }}">
 </head>
 <body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
 @auth
     <div class="mobile-bar">
         <a href="{{ route('home') }}" class="brand-box" style="padding: 0.45rem 0.65rem;">
@@ -26,18 +28,20 @@
     </div>
 
     <div id="mobile-nav-drawer" class="mobile-drawer" data-mobile-drawer>
-        <div class="sidebar-nav" style="margin-top: 0;">
+        <nav class="sidebar-nav" style="margin-top: 0;" aria-label="Mobile Navigation">
             @if(auth()->user()->isAdmin())
                 <a href="{{ route('admin.dashboard') }}" class="nav-pill {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
                 <a href="{{ route('admin.elections.create') }}" class="nav-pill {{ request()->routeIs('admin.elections.create') ? 'active' : '' }}">New Election</a>
                 <a href="{{ route('admin.voters.index') }}" class="nav-pill {{ request()->routeIs('admin.voters.*') ? 'active' : '' }}">Voters &amp; Approvals</a>
+                <a href="{{ route('admin.announcements.index') }}" class="nav-pill {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}">Announcements</a>
+                <a href="{{ route('admin.audit-logs.index') }}" class="nav-pill {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}">Audit Log</a>
             @else
                 <a href="{{ route('voter.dashboard') }}" class="nav-pill {{ request()->routeIs('voter.dashboard') || request()->routeIs('voter.elections.*') ? 'active' : '' }}">Elections</a>
                 <a href="{{ route('voter.card.show') }}" class="nav-pill {{ request()->routeIs('voter.card.*') ? 'active' : '' }}">My Voter ID</a>
                 <a href="{{ route('voter.my-votes') }}" class="nav-pill {{ request()->routeIs('voter.my-votes') ? 'active' : '' }}">My Votes</a>
             @endif
             <a href="{{ route('home') }}" class="nav-pill {{ request()->routeIs('home') ? 'active' : '' }}">Public Home</a>
-        </div>
+        </nav>
         <div class="profile-card" style="margin-top: 0.85rem;">
             <div class="profile-name">{{ auth()->user()->name }}</div>
             <div class="profile-meta">{{ ucfirst(auth()->user()->role) }} · {{ auth()->user()->email }}</div>
@@ -64,6 +68,8 @@
                         <a href="{{ route('admin.dashboard') }}" class="nav-pill {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">Dashboard</a>
                         <a href="{{ route('admin.elections.create') }}" class="nav-pill {{ request()->routeIs('admin.elections.create') ? 'active' : '' }}">New Election</a>
                         <a href="{{ route('admin.voters.index') }}" class="nav-pill {{ request()->routeIs('admin.voters.*') ? 'active' : '' }}">Voters &amp; Approvals</a>
+                        <a href="{{ route('admin.announcements.index') }}" class="nav-pill {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}">Announcements</a>
+                        <a href="{{ route('admin.audit-logs.index') }}" class="nav-pill {{ request()->routeIs('admin.audit-logs.*') ? 'active' : '' }}">Audit Log</a>
                     @else
                         <a href="{{ route('voter.dashboard') }}" class="nav-pill {{ request()->routeIs('voter.dashboard') || request()->routeIs('voter.elections.*') ? 'active' : '' }}">Elections</a>
                         <a href="{{ route('voter.card.show') }}" class="nav-pill {{ request()->routeIs('voter.card.*') ? 'active' : '' }}">My Voter ID</a>
@@ -96,13 +102,13 @@
             </div>
         </aside>
 
-        <main class="main-area">
+        <main id="main-content" class="main-area" tabindex="-1">
             @if(session('status'))
-                <div class="alert alert-success" role="status">{{ session('status') }}</div>
+                <div class="alert alert-success" role="status" aria-live="polite">{{ session('status') }}</div>
             @endif
 
             @if($errors->any())
-                <div class="alert alert-danger" role="alert">
+                <div class="alert alert-danger" role="alert" aria-live="assertive">
                     <strong>Please check the following:</strong>
                     <ul>
                         @foreach($errors->all() as $error)
@@ -141,22 +147,24 @@
             </div>
         </header>
 
-        @if(session('status'))
-            <div class="alert alert-success" role="status">{{ session('status') }}</div>
-        @endif
+        <main id="main-content" tabindex="-1">
+            @if(session('status'))
+                <div class="alert alert-success" role="status" aria-live="polite">{{ session('status') }}</div>
+            @endif
 
-        @if($errors->any())
-            <div class="alert alert-danger" role="alert">
-                <strong>Please check the following:</strong>
-                <ul>
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
+            @if($errors->any())
+                <div class="alert alert-danger" role="alert" aria-live="assertive">
+                    <strong>Please check the following:</strong>
+                    <ul>
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
-        @yield('content')
+            @yield('content')
+        </main>
 
         <footer class="footer">
             CampusVote — College Election &amp; Voting System · College Project Demo · Times in Asia/Kolkata (IST)

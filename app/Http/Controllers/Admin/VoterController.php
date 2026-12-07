@@ -9,6 +9,7 @@ use App\Models\ElectionVoter;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -54,27 +55,31 @@ class VoterController extends Controller
             'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
         ]);
 
-        $voter = new User([
-            'name' => trim($validated['name']),
-            'student_id' => isset($validated['student_id']) && trim($validated['student_id']) !== '' ? trim($validated['student_id']) : null,
-            'email' => Str::lower(trim($validated['email'])),
-            'password' => $validated['password'],
-        ]);
-        $voter->role = User::ROLE_VOTER;
-        $voter->is_approved = true;
-        $voter->email_verified_at = now();
-        $voter->save();
-        $voter->ensureVoterCardNumber();
+        $voter = DB::transaction(function () use ($request, $validated): User {
+            $voter = new User([
+                'name' => trim($validated['name']),
+                'student_id' => isset($validated['student_id']) && trim($validated['student_id']) !== '' ? trim($validated['student_id']) : null,
+                'email' => Str::lower(trim($validated['email'])),
+                'password' => $validated['password'],
+            ]);
+            $voter->role = User::ROLE_VOTER;
+            $voter->is_approved = true;
+            $voter->email_verified_at = now();
+            $voter->save();
+            $voter->ensureVoterCardNumber();
 
-        AuditLog::record(
-            $request->user(),
-            'voter.registered',
-            "Registered approved voter account #{$voter->id}",
-            User::class,
-            $voter->id,
-            ['email' => $voter->email],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'voter.registered',
+                "Registered approved voter account #{$voter->id}",
+                User::class,
+                $voter->id,
+                ['email' => $voter->email],
+                $request->ip()
+            );
+
+            return $voter;
+        });
 
         return redirect()
             ->route('admin.voters.index')
@@ -85,20 +90,22 @@ class VoterController extends Controller
     {
         abort_unless($voter->isVoter(), 404);
 
-        $voter->is_approved = true;
-        $voter->email_verified_at ??= now();
-        $voter->save();
-        $voter->ensureVoterCardNumber();
+        DB::transaction(function () use ($request, $voter): void {
+            $voter->is_approved = true;
+            $voter->email_verified_at ??= now();
+            $voter->save();
+            $voter->ensureVoterCardNumber();
 
-        AuditLog::record(
-            $request->user(),
-            'voter.approved',
-            "Approved voter account #{$voter->id}",
-            User::class,
-            $voter->id,
-            ['email' => $voter->email],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'voter.approved',
+                "Approved voter account #{$voter->id}",
+                User::class,
+                $voter->id,
+                ['email' => $voter->email],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.voters.index')
@@ -109,18 +116,20 @@ class VoterController extends Controller
     {
         abort_unless($voter->isVoter(), 404);
 
-        $voter->is_approved = false;
-        $voter->save();
+        DB::transaction(function () use ($request, $voter): void {
+            $voter->is_approved = false;
+            $voter->save();
 
-        AuditLog::record(
-            $request->user(),
-            'voter.approval_revoked',
-            "Revoked approval for voter account #{$voter->id}",
-            User::class,
-            $voter->id,
-            ['email' => $voter->email],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'voter.approval_revoked',
+                "Revoked approval for voter account #{$voter->id}",
+                User::class,
+                $voter->id,
+                ['email' => $voter->email],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.voters.index')
@@ -142,34 +151,38 @@ class VoterController extends Controller
             'user_ids.*' => ['integer', 'exists:users,id'],
         ]);
 
-        $eligibleIds = User::query()
-            ->where('role', User::ROLE_VOTER)
-            ->where('is_approved', true)
-            ->whereIn('id', $validated['user_ids'])
-            ->pluck('id');
+        $added = DB::transaction(function () use ($request, $election, $validated): int {
+            $eligibleIds = User::query()
+                ->where('role', User::ROLE_VOTER)
+                ->where('is_approved', true)
+                ->whereIn('id', $validated['user_ids'])
+                ->pluck('id');
 
-        $added = 0;
+            $added = 0;
 
-        foreach ($eligibleIds as $userId) {
-            $record = ElectionVoter::query()->firstOrCreate(
-                ['election_id' => $election->id, 'user_id' => $userId],
-                ['has_voted' => false]
+            foreach ($eligibleIds as $userId) {
+                $record = ElectionVoter::query()->firstOrCreate(
+                    ['election_id' => $election->id, 'user_id' => $userId],
+                    ['has_voted' => false]
+                );
+
+                if ($record->wasRecentlyCreated) {
+                    $added++;
+                }
+            }
+
+            AuditLog::record(
+                $request->user(),
+                'voter.eligibility_added',
+                "Added {$added} eligible voter(s) to election #{$election->id}",
+                Election::class,
+                $election->id,
+                ['added_count' => $added],
+                $request->ip()
             );
 
-            if ($record->wasRecentlyCreated) {
-                $added++;
-            }
-        }
-
-        AuditLog::record(
-            $request->user(),
-            'voter.eligibility_added',
-            "Added {$added} eligible voter(s) to election #{$election->id}",
-            Election::class,
-            $election->id,
-            ['added_count' => $added],
-            $request->ip()
-        );
+            return $added;
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -187,18 +200,20 @@ class VoterController extends Controller
                 ->withErrors(['voter' => 'Cannot remove a voter who has already voted or from a closed election.']);
         }
 
-        $userId = $electionVoter->user_id;
-        $electionVoter->delete();
+        DB::transaction(function () use ($request, $election, $electionVoter): void {
+            $userId = $electionVoter->user_id;
+            $electionVoter->delete();
 
-        AuditLog::record(
-            $request->user(),
-            'voter.eligibility_removed',
-            "Removed eligibility for user #{$userId} in election #{$election->id}",
-            Election::class,
-            $election->id,
-            ['user_id' => $userId],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'voter.eligibility_removed',
+                "Removed eligibility for user #{$userId} in election #{$election->id}",
+                Election::class,
+                $election->id,
+                ['user_id' => $userId],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)

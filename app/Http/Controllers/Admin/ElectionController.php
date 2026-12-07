@@ -30,21 +30,25 @@ class ElectionController extends Controller
 
         $validated = $this->validateElection($request);
 
-        $election = Election::query()->create([
-            ...$validated,
-            'status' => Election::STATUS_DRAFT,
-            'created_by' => $request->user()->id,
-        ]);
+        $election = DB::transaction(function () use ($request, $validated): Election {
+            $election = Election::query()->create([
+                ...$validated,
+                'status' => Election::STATUS_DRAFT,
+                'created_by' => $request->user()->id,
+            ]);
 
-        AuditLog::record(
-            $request->user(),
-            'election.created',
-            "Created election #{$election->id}: {$election->title}",
-            Election::class,
-            $election->id,
-            ['result_visibility' => $election->result_visibility],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'election.created',
+                "Created election #{$election->id}: {$election->title}",
+                Election::class,
+                $election->id,
+                ['result_visibility' => $election->result_visibility],
+                $request->ip()
+            );
+
+            return $election;
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -58,6 +62,7 @@ class ElectionController extends Controller
         $election->load([
             'candidates',
             'electionVoters.user',
+            'announcements',
         ])->loadCount('ballots');
 
         $assignedUserIds = $election->electionVoters->pluck('user_id');
@@ -71,14 +76,27 @@ class ElectionController extends Controller
 
         $canViewResults = $election->canViewResults($request->user());
         $results = $canViewResults ? $election->talliedResults() : null;
+        $health = $election->healthChecks();
 
         return view('admin.elections.show', [
             'election' => $election,
             'availableVoters' => $availableVoters,
             'canViewResults' => $canViewResults,
             'results' => $results,
+            'health' => $health,
             'votedCount' => $election->electionVoters->where('has_voted', true)->count(),
         ]);
+    }
+
+    public function results(Request $request, Election $election): View
+    {
+        Gate::authorize('view', $election);
+
+        $election->loadCount(['candidates', 'electionVoters']);
+        $canViewResults = $election->canViewResults($request->user());
+        $results = $canViewResults ? $election->talliedResults() : null;
+
+        return view('admin.elections.results', compact('election', 'canViewResults', 'results'));
     }
 
     public function edit(Election $election): View|RedirectResponse
@@ -108,17 +126,20 @@ class ElectionController extends Controller
         Gate::authorize('update', $election);
 
         $validated = $this->validateElection($request);
-        $election->update($validated);
 
-        AuditLog::record(
-            $request->user(),
-            'election.updated',
-            "Updated election #{$election->id}: {$election->title}",
-            Election::class,
-            $election->id,
-            ['result_visibility' => $election->result_visibility],
-            $request->ip()
-        );
+        DB::transaction(function () use ($request, $election, $validated): void {
+            $election->update($validated);
+
+            AuditLog::record(
+                $request->user(),
+                'election.updated',
+                "Updated election #{$election->id}: {$election->title}",
+                Election::class,
+                $election->id,
+                ['result_visibility' => $election->result_visibility],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -143,7 +164,7 @@ class ElectionController extends Controller
 
         $immediate = $request->boolean('immediate');
 
-        DB::transaction(function () use ($election, $immediate): void {
+        DB::transaction(function () use ($request, $election, $immediate): void {
             $locked = Election::query()->whereKey($election->id)->lockForUpdate()->firstOrFail();
 
             if ($immediate && now()->lt($locked->starts_at)) {
@@ -153,20 +174,21 @@ class ElectionController extends Controller
             $locked->status = Election::STATUS_ACTIVE;
             $locked->closed_at = null;
             $locked->save();
+
+            $effective = $locked->effectiveStatus();
+
+            AuditLog::record(
+                $request->user(),
+                $effective === 'open' ? 'election.opened' : 'election.scheduled',
+                "Set election #{$locked->id} status to {$locked->statusLabel()}",
+                Election::class,
+                $locked->id,
+                ['effective_status' => $effective],
+                $request->ip()
+            );
         });
 
         $election->refresh();
-        $effective = $election->effectiveStatus();
-
-        AuditLog::record(
-            $request->user(),
-            $effective === 'open' ? 'election.opened' : 'election.scheduled',
-            "Set election #{$election->id} status to {$election->statusLabel()}",
-            Election::class,
-            $election->id,
-            ['effective_status' => $effective],
-            $request->ip()
-        );
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -177,22 +199,27 @@ class ElectionController extends Controller
     {
         Gate::authorize('close', $election);
 
-        DB::transaction(function () use ($election): void {
+        DB::transaction(function () use ($request, $election): void {
             $locked = Election::query()->whereKey($election->id)->lockForUpdate()->firstOrFail();
             $locked->status = Election::STATUS_CLOSED;
             $locked->closed_at = now();
-            $locked->save();
-        });
 
-        AuditLog::record(
-            $request->user(),
-            'election.closed',
-            "Closed election #{$election->id}: {$election->title}",
-            Election::class,
-            $election->id,
-            [],
-            $request->ip()
-        );
+            if ($locked->result_visibility === Election::VISIBILITY_AFTER_CLOSE && $locked->results_released_at === null) {
+                $locked->results_released_at = now();
+            }
+
+            $locked->save();
+
+            AuditLog::record(
+                $request->user(),
+                'election.closed',
+                "Closed election #{$locked->id}: {$locked->title}",
+                Election::class,
+                $locked->id,
+                ['results_released' => $locked->results_released_at !== null],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -203,19 +230,21 @@ class ElectionController extends Controller
     {
         Gate::authorize('releaseResults', $election);
 
-        $election->update([
-            'results_released_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $election): void {
+            $locked = Election::query()->whereKey($election->id)->lockForUpdate()->firstOrFail();
+            $locked->results_released_at = now();
+            $locked->save();
 
-        AuditLog::record(
-            $request->user(),
-            'election.results_released',
-            "Released results for election #{$election->id}: {$election->title}",
-            Election::class,
-            $election->id,
-            [],
-            $request->ip()
-        );
+            AuditLog::record(
+                $request->user(),
+                'election.results_released',
+                "Released results for election #{$locked->id}: {$locked->title}",
+                Election::class,
+                $locked->id,
+                [],
+                $request->ip()
+            );
+        });
 
         return redirect()
             ->route('admin.elections.show', $election)
@@ -227,6 +256,7 @@ class ElectionController extends Controller
         return $request->validate([
             'title' => ['required', 'string', 'max:160'],
             'description' => ['required', 'string', 'max:2000'],
+            'rules' => ['nullable', 'string', 'max:2000'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'result_visibility' => ['required', 'string', Rule::in(array_keys(Election::visibilityOptions()))],

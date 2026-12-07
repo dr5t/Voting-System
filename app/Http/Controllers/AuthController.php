@@ -33,9 +33,13 @@ class AuthController extends Controller
 
         $email = Str::lower(trim($credentials['email']));
         $throttleKey = Str::transliterate($email.'|'.$request->ip());
+        $ipThrottleKey = 'login-ip|'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        if (RateLimiter::tooManyAttempts($throttleKey, 5) || RateLimiter::tooManyAttempts($ipThrottleKey, 20)) {
+            $seconds = max(
+                RateLimiter::availableIn($throttleKey),
+                RateLimiter::availableIn($ipThrottleKey)
+            );
 
             throw ValidationException::withMessages([
                 'email' => "Too many login attempts. Please wait {$seconds} seconds before trying again.",
@@ -44,6 +48,7 @@ class AuthController extends Controller
 
         if (! Auth::attempt(['email' => $email, 'password' => $credentials['password']], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($ipThrottleKey, 60);
 
             AuditLog::record(
                 null,

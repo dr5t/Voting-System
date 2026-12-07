@@ -20,6 +20,9 @@
 
     <div class="actions-row">
         <a href="{{ route('admin.dashboard') }}" class="btn btn-cream btn-sm">Dashboard</a>
+        <a href="{{ route('admin.elections.results', $election) }}" class="btn btn-cream btn-sm">Results Page</a>
+        <a href="{{ route('admin.exports.eligibility', ['election_id' => $election->id]) }}" class="btn btn-cream btn-sm">Eligibility CSV</a>
+        <a href="{{ route('admin.exports.turnout', ['election_id' => $election->id]) }}" class="btn btn-cream btn-sm">Turnout CSV</a>
 
         @if($editable)
             <a href="{{ route('admin.elections.edit', $election) }}" class="btn btn-yellow btn-sm">Edit Settings</a>
@@ -78,14 +81,64 @@
     </div>
 </div>
 
+<section class="card card-cream" aria-labelledby="health-heading">
+    <div class="flex-between" style="margin-bottom: 0.75rem;">
+        <h2 id="health-heading" style="margin: 0;">Election Health &amp; Status</h2>
+        <span class="badge {{ empty($health['warnings']) ? 'badge-open' : 'badge-scheduled' }}">
+            {{ empty($health['warnings']) ? 'Healthy' : count($health['warnings']) . ' Attention Item(s)' }}
+        </span>
+    </div>
+
+    <div class="health-grid">
+        <div class="health-item">
+            <div class="muted">Lifecycle State</div>
+            <strong>{{ $health['status'] }}</strong>
+        </div>
+        <div class="health-item">
+            <div class="muted">Schedule Window</div>
+            <strong>{{ $health['window_valid'] ? 'Valid (IST)' : 'Invalid Window' }}</strong>
+        </div>
+        <div class="health-item">
+            <div class="muted">Candidates</div>
+            <strong>{{ $health['candidates_count'] }}</strong>
+        </div>
+        <div class="health-item">
+            <div class="muted">Eligible Voters</div>
+            <strong>{{ $health['eligible_count'] }}</strong>
+        </div>
+        <div class="health-item">
+            <div class="muted">Participation</div>
+            <strong>{{ $health['participated_count'] }} / {{ $health['eligible_count'] }}</strong>
+        </div>
+        <div class="health-item">
+            <div class="muted">Results Status</div>
+            <strong>{{ $health['results_released'] ? 'Released' : 'Not Released' }}</strong>
+        </div>
+    </div>
+
+    @if(! empty($health['warnings']))
+        <div class="alert alert-warning" style="margin-top: 0.9rem; margin-bottom: 0;">
+            <strong>Configuration Warnings:</strong>
+            <ul>
+                @foreach($health['warnings'] as $warning)
+                    <li>{{ $warning }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+</section>
+
 <div class="card">
+    <h2>Details &amp; Rules</h2>
     <p style="margin: 0;">{{ $election->description }}</p>
-    <p class="muted" style="margin: 0.75rem 0 0;">
-        Eligible Voters: <strong>{{ $election->electionVoters->count() }}</strong>
-        · Participation Recorded: <strong>{{ $votedCount }}</strong>
-    </p>
+    @if($election->rules)
+        <div style="margin-top: 0.85rem; padding-top: 0.85rem; border-top: 2px solid #E2DDD2;">
+            <strong>Rules &amp; Instructions:</strong>
+            <p style="margin: 0.35rem 0 0; white-space: pre-line;">{{ $election->rules }}</p>
+        </div>
+    @endif
     @if(! $editable)
-        <p class="muted" style="margin: 0.45rem 0 0;">
+        <p class="muted" style="margin: 0.75rem 0 0;">
             Voting has started or concluded. Candidates, core election settings, and cast ballots cannot be edited or deleted.
         </p>
     @endif
@@ -95,7 +148,7 @@
     @include('partials.results', ['results' => $results])
 @else
     <div class="alert alert-warning">
-        Results are currently hidden by this election's visibility setting ({{ $election->visibilityLabel() }}).
+        Results have not been released. Results remain hidden until this election closes and an administrator releases them.
     </div>
 @endif
 
@@ -104,7 +157,7 @@
         <h2>Candidates ({{ $election->candidates->count() }})</h2>
 
         @if($election->candidates->isEmpty())
-            <p class="muted">No candidates added yet.</p>
+            <p class="muted">No candidates added yet. Add candidates below before opening this election.</p>
         @else
             @foreach($election->candidates as $candidate)
                 <div class="candidate-card" style="margin-bottom: 0.85rem;">
@@ -125,7 +178,7 @@
                     </div>
 
                     @if($editable)
-                        <form method="POST" action="{{ route('admin.candidates.update', [$election, $candidate]) }}">
+                        <form method="POST" action="{{ route('admin.candidates.update', [$election, $candidate]) }}" enctype="multipart/form-data">
                             @csrf
                             @method('PUT')
                             <div class="form-group">
@@ -143,12 +196,20 @@
                                 </div>
                             </div>
                             <div class="form-group">
+                                <label>Upload Photo (JPG, PNG, WebP · max 2 MB)</label>
+                                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+                            </div>
+                            <div class="form-group">
                                 <label>Photo URL (Optional https://)</label>
                                 <input type="url" name="photo_url" value="{{ $candidate->photo_url }}" maxlength="500">
                             </div>
                             <div class="form-group">
-                                <label>Short Profile / Manifesto</label>
+                                <label>Manifesto</label>
                                 <textarea name="manifesto" maxlength="1000">{{ $candidate->manifesto }}</textarea>
+                            </div>
+                            <div class="form-group">
+                                <label>Key Points / Promises (One per line)</label>
+                                <textarea name="key_points" maxlength="1500">{{ $candidate->key_points }}</textarea>
                             </div>
                             <div class="actions-row">
                                 <button type="submit" class="btn btn-yellow btn-sm">Save Candidate</button>
@@ -166,6 +227,13 @@
                         @if($candidate->manifesto)
                             <p style="margin: 0.4rem 0 0;">{{ $candidate->manifesto }}</p>
                         @endif
+                        @if(count($candidate->keyPointsList()) > 0)
+                            <ul class="key-points-list">
+                                @foreach($candidate->keyPointsList() as $point)
+                                    <li>{{ $point }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
                     @endif
                 </div>
             @endforeach
@@ -174,7 +242,7 @@
         @if($editable)
             <hr style="border: 0; border-top: 2px solid var(--ink); margin: 1.15rem 0;">
             <h3>Add Candidate</h3>
-            <form method="POST" action="{{ route('admin.candidates.store', $election) }}" data-loading-submit>
+            <form method="POST" action="{{ route('admin.candidates.store', $election) }}" enctype="multipart/form-data" data-loading-submit>
                 @csrf
                 <div class="form-group">
                     <label for="cand_name">Candidate Name</label>
@@ -191,12 +259,20 @@
                     </div>
                 </div>
                 <div class="form-group">
-                    <label for="cand_photo">Photo URL (Optional https://)</label>
+                    <label for="cand_photo_file">Upload Photo (Optional JPG, PNG, WebP · max 2 MB)</label>
+                    <input id="cand_photo_file" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+                </div>
+                <div class="form-group">
+                    <label for="cand_photo">Or Photo URL (Optional https://)</label>
                     <input id="cand_photo" type="url" name="photo_url" maxlength="500">
                 </div>
                 <div class="form-group">
-                    <label for="cand_manifesto">Short Profile / Manifesto (Optional)</label>
+                    <label for="cand_manifesto">Manifesto (Optional)</label>
                     <textarea id="cand_manifesto" name="manifesto" maxlength="1000"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="cand_points">Key Points / Promises (Optional, one per line)</label>
+                    <textarea id="cand_points" name="key_points" maxlength="1500"></textarea>
                 </div>
                 <button type="submit" class="btn btn-lime">Add Candidate</button>
             </form>
@@ -247,9 +323,9 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Voter</th>
-                            <th>Participation</th>
-                            <th>Action</th>
+                            <th scope="col">Voter</th>
+                            <th scope="col">Participation</th>
+                            <th scope="col">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -287,5 +363,27 @@
             </div>
         @endif
     </div>
+</div>
+
+<div class="card">
+    <div class="flex-between" style="margin-bottom: 0.75rem;">
+        <h2 style="margin: 0;">Election Announcements ({{ $election->announcements->count() }})</h2>
+        <a href="{{ route('admin.announcements.index') }}" class="btn btn-yellow btn-sm">Manage Announcements</a>
+    </div>
+    @if($election->announcements->isEmpty())
+        <p class="muted" style="margin: 0;">No announcements linked to this election yet.</p>
+    @else
+        @foreach($election->announcements as $announcement)
+            <div class="announcement-card">
+                <div class="flex-between">
+                    <strong>{{ $announcement->title }}</strong>
+                    <span class="badge {{ $announcement->is_published ? 'badge-open' : 'badge-draft' }}">
+                        {{ $announcement->is_published ? 'Published' : 'Draft' }}
+                    </span>
+                </div>
+                <p style="margin: 0.4rem 0 0;">{{ $announcement->body }}</p>
+            </div>
+        @endforeach
+    @endif
 </div>
 @endsection
