@@ -44,11 +44,11 @@ class CampusVoteTest extends TestCase
         return $voter;
     }
 
-    public function test_create_admin_artisan_command_enforces_minimum_12_char_password(): void
+    public function test_create_admin_artisan_command_enforces_6_to_10_char_password(): void
     {
-        $validSecret = Str::password(14);
-        $shortSecret = Str::random(11);
-        $longSecret = Str::password(32);
+        $validSecret = Str::password(10);
+        $shortSecret = Str::random(5);
+        $longSecret = Str::random(11);
 
         $this->artisan('campusvote:create-admin', [
             '--name' => 'Chief Election Officer',
@@ -66,7 +66,7 @@ class CampusVoteTest extends TestCase
             '--name' => 'Long Pass Officer',
             '--email' => 'longceo@campus.edu',
             '--password' => $longSecret,
-        ])->assertExitCode(0);
+        ])->assertExitCode(1);
 
         $this->artisan('campusvote:create-admin', [
             '--name' => 'Short Pass',
@@ -75,12 +75,13 @@ class CampusVoteTest extends TestCase
         ])->assertExitCode(1);
     }
 
-    public function test_password_policy_requires_at_least_12_chars_with_no_max_and_allows_legacy_login(): void
+    public function test_password_policy_enforces_6_to_10_characters_and_allows_legacy_login(): void
     {
         $admin = $this->makeAdmin();
-        $tooShort = Str::random(11);
-        $exact12 = Str::password(12);
-        $long40 = Str::password(40);
+        $tooShort = Str::random(5);
+        $minimum = Str::random(6);
+        $maximum = Str::random(10);
+        $tooLong = Str::random(11);
 
         $this->post('/register', [
             'name' => 'Too Short',
@@ -90,15 +91,22 @@ class CampusVoteTest extends TestCase
         ])->assertSessionHasErrors('password');
 
         $this->post('/register', [
-            'name' => 'Valid Voter',
-            'email' => 'valid12@campus.edu',
-            'password' => $exact12,
-            'password_confirmation' => $exact12,
+            'name' => 'Minimum Password',
+            'email' => 'minimum@campus.edu',
+            'password' => $minimum,
+            'password_confirmation' => $minimum,
         ])->assertRedirect(route('login'));
+
+        $this->post('/register', [
+            'name' => 'Too Long',
+            'email' => 'registerlong@campus.edu',
+            'password' => $tooLong,
+            'password_confirmation' => $tooLong,
+        ])->assertSessionHasErrors('password');
 
         $this->actingAs($admin)
             ->post('/admin/voters', [
-                'name' => 'Short Admin Voter',
+                'name' => 'Too Short Voter',
                 'email' => 'shortvoter@campus.edu',
                 'password' => $tooShort,
             ])
@@ -106,11 +114,22 @@ class CampusVoteTest extends TestCase
 
         $this->actingAs($admin)
             ->post('/admin/voters', [
-                'name' => 'Long Passphrase Voter',
-                'email' => 'longvoter@campus.edu',
-                'password' => $long40,
+                'name' => 'Maximum Password Voter',
+                'email' => 'maximumvoter@campus.edu',
+                'password' => $maximum,
             ])
             ->assertRedirect(route('admin.voters.index'));
+
+        $this->actingAs($admin)
+            ->post('/admin/voters', [
+                'name' => 'Too Long Voter',
+                'email' => 'longvoter@campus.edu',
+                'password' => $tooLong,
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->assertDatabaseHas('users', ['email' => 'minimum@campus.edu']);
+        $this->assertDatabaseHas('users', ['email' => 'maximumvoter@campus.edu']);
 
         $legacySecret = Str::random(8);
         $legacyVoter = $this->makeVoter('legacy@campus.edu', true, $legacySecret);
@@ -127,7 +146,7 @@ class CampusVoteTest extends TestCase
     public function test_self_registered_voter_requires_admin_approval_before_login(): void
     {
         $admin = $this->makeAdmin();
-        $voterSecret = Str::password(16);
+        $voterSecret = Str::password(10);
 
         $this->post('/register', [
             'name' => 'Pending Student',
