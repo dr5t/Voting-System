@@ -56,7 +56,7 @@ class SecurityHardeningTest extends TestCase
         ])->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $regSecret = Str::password(14);
+        $regSecret = Str::password(10);
         $this->post('/register', [
             'name' => $sqliDrop,
             'student_id' => $sqliPayload,
@@ -153,7 +153,7 @@ class SecurityHardeningTest extends TestCase
         $eligibleVoter = $this->makeVoter('eligible-sec@campus.edu');
         $ineligibleVoter = $this->makeVoter('ineligible-sec@campus.edu');
 
-        $regSecret = Str::password(14);
+        $regSecret = Str::password(10);
         $this->post('/register', [
             'name' => 'Mass Assign Attacker',
             'email' => 'attacker@campus.edu',
