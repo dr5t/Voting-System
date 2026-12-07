@@ -5,6 +5,9 @@
 @section('content')
 <div class="auth-wrap">
     <div class="card">
+        <div class="auth-logo-wrap">
+            <img src="{{ asset('images/campusvote-logo.webp') }}" alt="CampusVote mascot logo" class="auth-logo">
+        </div>
         <h1>Voter Registration</h1>
         <p class="muted">
             New accounts remain pending until an election administrator reviews and approves them.

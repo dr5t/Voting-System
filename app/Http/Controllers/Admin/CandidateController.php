@@ -23,18 +23,7 @@ class CandidateController extends Controller
 
         Gate::authorize('create', [Candidate::class, $election]);
 
-        $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:120',
-                Rule::unique('candidates', 'name')->where('election_id', $election->id),
-            ],
-            'department' => ['nullable', 'string', 'max:120'],
-            'photo_url' => ['nullable', 'url:http,https', 'max:500'],
-            'manifesto' => ['nullable', 'string', 'max:1000'],
-            'display_order' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ]);
+        $validated = $this->validateCandidate($request, $election);
 
         $candidate = $election->candidates()->create([
             'name' => $validated['name'],
@@ -71,20 +60,7 @@ class CandidateController extends Controller
 
         Gate::authorize('update', $candidate);
 
-        $validated = $request->validate([
-            'name' => [
-                'required',
-                'string',
-                'max:120',
-                Rule::unique('candidates', 'name')
-                    ->where('election_id', $election->id)
-                    ->ignore($candidate->id),
-            ],
-            'department' => ['nullable', 'string', 'max:120'],
-            'photo_url' => ['nullable', 'url:http,https', 'max:500'],
-            'manifesto' => ['nullable', 'string', 'max:1000'],
-            'display_order' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ]);
+        $validated = $this->validateCandidate($request, $election, $candidate);
 
         $candidate->update([
             'name' => $validated['name'],
@@ -137,5 +113,21 @@ class CandidateController extends Controller
         return redirect()
             ->route('admin.elections.show', $election)
             ->with('status', 'Candidate removed.');
+    }
+
+    private function validateCandidate(Request $request, Election $election, ?Candidate $ignore = null): array
+    {
+        $uniqueName = Rule::unique('candidates', 'name')->where('election_id', $election->id);
+        if ($ignore) {
+            $uniqueName->ignore($ignore->id);
+        }
+
+        return $request->validate([
+            'name' => ['required', 'string', 'max:120', $uniqueName],
+            'department' => ['nullable', 'string', 'max:120'],
+            'photo_url' => ['nullable', 'url:http,https', 'max:500'],
+            'manifesto' => ['nullable', 'string', 'max:1000'],
+            'display_order' => ['nullable', 'integer', 'min:0', 'max:999'],
+        ]);
     }
 }

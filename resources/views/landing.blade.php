@@ -25,11 +25,14 @@
                 @endauth
             </div>
         </div>
-        <div class="card card-yellow" style="margin-bottom: 0; min-width: 230px;">
-            <div class="muted" style="color: var(--ink); font-weight: 700;">Published Polls</div>
-            <div class="stat-value">{{ $elections->count() }}</div>
-            <div class="muted" style="color: var(--ink); margin-top: 0.25rem;">
-                Open now: {{ $elections->filter(fn ($e) => $e->effectiveStatus() === 'open')->count() }}
+        <div class="hero-visual">
+            <img src="{{ asset('images/campusvote-logo.webp') }}" alt="CampusVote friendly ballot box mascot logo" class="hero-mascot">
+            <div class="card card-yellow" style="margin-bottom: 0; width: 100%;">
+                <div class="muted" style="color: var(--ink); font-weight: 700;">Published Polls</div>
+                <div class="stat-value">{{ $elections->count() }}</div>
+                <div class="muted" style="color: var(--ink); margin-top: 0.25rem;">
+                    Open now: {{ $elections->filter(fn ($e) => $e->effectiveStatus() === 'open')->count() }}
+                </div>
             </div>
         </div>
     </div>

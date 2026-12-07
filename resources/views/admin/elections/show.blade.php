@@ -233,7 +233,10 @@
                     <button type="submit" class="btn btn-lime btn-sm">Add Selected Voters</button>
                 </form>
             @else
-                <p class="muted">No unassigned approved voters available.</p>
+                <p class="muted">No unassigned approved voters available yet.</p>
+                <div class="actions-row" style="margin-bottom: 1rem;">
+                    <a href="{{ route('admin.voters.index') }}" class="btn btn-yellow btn-sm">Add or Approve Voters</a>
+                </div>
             @endif
         @endif
 

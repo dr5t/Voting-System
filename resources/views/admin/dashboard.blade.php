@@ -40,7 +40,11 @@
 <div class="card">
     <h2>Elections</h2>
     @if($elections->isEmpty())
-        <p class="muted" style="margin: 0;">No elections yet. Create your first election to get started.</p>
+        <p class="muted" style="margin: 0 0 0.9rem;">No elections have been created yet. Create an election or approve voter accounts to get started.</p>
+        <div class="actions-row">
+            <a href="{{ route('admin.elections.create') }}" class="btn btn-lime btn-sm">+ Create First Election</a>
+            <a href="{{ route('admin.voters.index') }}" class="btn btn-yellow btn-sm">Add or Approve Voters</a>
+        </div>
     @else
         <div class="table-wrap">
             <table>

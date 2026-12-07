@@ -5,6 +5,9 @@
 @section('content')
 <div class="auth-wrap">
     <div class="card">
+        <div class="auth-logo-wrap">
+            <img src="{{ asset('images/campusvote-logo.webp') }}" alt="CampusVote mascot logo" class="auth-logo">
+        </div>
         <h1>Sign In</h1>
         <p class="muted">Use your approved CampusVote voter or administrator credentials.</p>
 

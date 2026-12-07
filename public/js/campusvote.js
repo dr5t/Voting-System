@@ -94,6 +94,8 @@
 
     document.addEventListener('pointerup', clearPressed);
     document.addEventListener('pointercancel', clearPressed);
+    document.addEventListener('pointerleave', clearPressed);
+    window.addEventListener('blur', clearPressed);
 
     document.addEventListener('keydown', (e) => {
         if (e.key !== ' ' && e.key !== 'Enter') {

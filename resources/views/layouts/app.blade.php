@@ -4,13 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'CampusVote — College Election & Voting System')</title>
+    <link rel="icon" type="image/webp" href="{{ asset('images/campusvote-mascot.webp') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/campusvote-mascot.webp') }}">
     <link rel="stylesheet" href="{{ asset('css/campusvote.css') }}">
 </head>
 <body>
 @auth
     <div class="mobile-bar">
         <a href="{{ route('home') }}" class="brand-box" style="padding: 0.45rem 0.65rem;">
-            <span class="brand-mark" style="width: 30px; height: 30px; font-size: 0.85rem;">CV</span>
+            <img src="{{ asset('images/campusvote-mascot.webp') }}" alt="CampusVote mascot" class="brand-logo brand-logo-sm">
             <span class="brand-title">CampusVote</span>
         </a>
         <div class="actions-row">
@@ -49,7 +51,7 @@
         <aside class="sidebar">
             <div>
                 <a href="{{ route('home') }}" class="brand-box">
-                    <span class="brand-mark">CV</span>
+                    <img src="{{ asset('images/campusvote-mascot.webp') }}" alt="CampusVote mascot" class="brand-logo">
                     <div>
                         <div class="brand-title">CampusVote</div>
                         <div class="brand-sub">College Elections</div>
@@ -119,7 +121,7 @@
     <div class="public-wrap">
         <header class="public-header">
             <a href="{{ route('home') }}" class="brand-box">
-                <span class="brand-mark">CV</span>
+                <img src="{{ asset('images/campusvote-mascot.webp') }}" alt="CampusVote mascot" class="brand-logo">
                 <div>
                     <div class="brand-title">CampusVote</div>
                     <div class="brand-sub">College Election &amp; Voting System</div>

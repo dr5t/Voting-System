@@ -62,6 +62,50 @@ a {
     box-shadow: var(--shadow-sm);
 }
 
+.brand-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: var(--cream-card);
+    border: 2px solid var(--ink);
+    object-fit: contain;
+    padding: 2px;
+    flex-shrink: 0;
+}
+
+.brand-logo-sm {
+    width: 32px;
+    height: 32px;
+}
+
+.hero-visual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.9rem;
+    min-width: 240px;
+    max-width: 280px;
+}
+
+.hero-mascot {
+    width: 100%;
+    max-width: 240px;
+    height: auto;
+    display: block;
+}
+
+.auth-logo-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 0.85rem;
+}
+
+.auth-logo {
+    width: 170px;
+    height: auto;
+    display: block;
+}
+
 .brand-mark {
     width: 36px;
     height: 36px;
@@ -105,26 +149,37 @@ a {
     border: 2px solid transparent;
     font-weight: 700;
     font-size: 0.92rem;
+    transform: translateY(0);
     transition: transform 110ms ease, box-shadow 110ms ease, background-color 110ms ease;
 }
 
-.nav-pill:hover {
+.nav-pill:hover,
+.nav-pill:focus-visible {
     background: var(--cream);
     border-color: var(--ink);
-    transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--ink);
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 var(--ink);
 }
 
 .nav-pill.active {
     background: var(--lime);
     border-color: var(--ink);
-    box-shadow: 0 4px 0 var(--ink);
+    box-shadow: 0 5px 0 var(--ink);
+}
+
+.nav-pill.active:hover,
+.nav-pill.active:focus-visible {
+    background: var(--lime);
+    transform: translateY(2.5px);
+    box-shadow: 0 2.5px 0 var(--ink);
 }
 
 .nav-pill.is-pressed,
-.nav-pill:active {
-    transform: translateY(3px);
-    box-shadow: 0 1px 0 var(--ink);
+.nav-pill:active,
+.nav-pill.active.is-pressed,
+.nav-pill.active:active {
+    transform: translateY(4.5px);
+    box-shadow: 0 0.5px 0 var(--ink);
 }
 
 .sidebar-footer {
@@ -368,22 +423,23 @@ h3 {
     text-decoration: none;
     background: var(--lime);
     color: var(--ink);
-    box-shadow: 0 4px 0 var(--ink);
+    box-shadow: 0 5px 0 var(--ink);
     transform: translateY(0);
     transition: transform 110ms ease, box-shadow 110ms ease, background-color 110ms ease;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
 }
 
-.btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 5px 0 var(--ink);
+.btn:hover:not(:disabled),
+.btn:focus-visible:not(:disabled) {
+    transform: translateY(2.5px);
+    box-shadow: 0 2.5px 0 var(--ink);
 }
 
 .btn:active:not(:disabled),
 .btn.is-pressed:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: 0 1px 0 var(--ink);
+    transform: translateY(4.5px);
+    box-shadow: 0 0.5px 0 var(--ink);
 }
 
 .btn:focus-visible,
@@ -573,7 +629,8 @@ th {
 
 .ballot-option:hover {
     background: #ffffff;
-    transform: translateY(-1px);
+    transform: translateY(1.5px);
+    box-shadow: 2px 2px 0 var(--ink);
 }
 
 .ballot-option:has(input:checked) {
@@ -710,7 +767,13 @@ th {
     }
 
     .btn:hover:not(:disabled),
+    .btn:focus-visible:not(:disabled),
+    .btn:active:not(:disabled),
+    .btn.is-pressed:not(:disabled),
     .nav-pill:hover,
+    .nav-pill:focus-visible,
+    .nav-pill:active,
+    .nav-pill.is-pressed,
     .ballot-option:hover {
         transform: none;
     }

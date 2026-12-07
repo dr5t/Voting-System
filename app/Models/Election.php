@@ -109,7 +109,13 @@ class Election extends Model
 
     public function hasVotingStarted(): bool
     {
-        return in_array($this->effectiveStatus(), ['open', 'closed'], true) || $this->ballots()->exists();
+        if (in_array($this->effectiveStatus(), ['open', 'closed'], true)) {
+            return true;
+        }
+
+        return $this->ballots_count !== null
+            ? $this->ballots_count > 0
+            : $this->ballots()->exists();
     }
 
     public function canEditSettingsOrCandidates(): bool

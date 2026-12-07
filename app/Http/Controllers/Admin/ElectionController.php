@@ -58,7 +58,7 @@ class ElectionController extends Controller
         $election->load([
             'candidates',
             'electionVoters.user',
-        ]);
+        ])->loadCount('ballots');
 
         $assignedUserIds = $election->electionVoters->pluck('user_id');
 
