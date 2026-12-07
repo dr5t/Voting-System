@@ -159,17 +159,7 @@ The command prompts for the administrator's name, institutional email, and passw
 php artisan serve
 ~~~
 
-Open <http://127.0.0.1:8000>.
-
-### Optional local demo data
-
-The default <code>php artisan db:seed</code> does not create demo users or elections. If you specifically need sample records for a local demonstration, run:
-
-~~~bash
-php artisan db:seed --class=DemoSeeder
-~~~
-
-Use sample data only in a local or isolated development database. Do not run the demo seeder in production. Remove temporary records or reset only the disposable test database after the demo.
+Open <http://127.0.0.1:8000> and sign in with the administrator account you created to add elections, candidates, and voters.
 
 ## Roles and permissions
 

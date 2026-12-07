@@ -13,8 +13,8 @@
 
 <div class="card card-cream">
     <h2>Verify CampusVote Voter ID</h2>
-    <form method="GET" action="{{ route('admin.voters.index') }}" class="actions-row" style="align-items: flex-end;">
-        <div class="form-group" style="flex: 1; min-width: 220px; margin-bottom: 0;">
+    <form method="GET" action="{{ route('admin.voters.index') }}" class="actions-row filter-form" style="align-items: flex-end;">
+        <div class="form-group filter-field">
             <label for="verify_card">Voter Card Number</label>
             <input id="verify_card" type="text" name="verify_card" value="{{ $verifiedCardQuery ?? '' }}" placeholder="CV-XXXX-XXXX-XXXX" maxlength="32">
         </div>

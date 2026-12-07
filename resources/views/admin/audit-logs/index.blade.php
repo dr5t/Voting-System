@@ -12,8 +12,8 @@
 </div>
 
 <div class="card card-cream">
-    <form method="GET" action="{{ route('admin.audit-logs.index') }}" class="actions-row" style="align-items: flex-end;">
-        <div class="form-group" style="flex: 1; min-width: 220px; margin-bottom: 0;">
+    <form method="GET" action="{{ route('admin.audit-logs.index') }}" class="actions-row filter-form" style="align-items: flex-end;">
+        <div class="form-group filter-field">
             <label for="action_filter">Filter by Action</label>
             <select id="action_filter" name="action">
                 <option value="">All Actions</option>

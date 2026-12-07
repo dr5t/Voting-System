@@ -131,6 +131,13 @@
             const open = mobileDrawer.classList.toggle('open');
             mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && mobileDrawer.classList.contains('open')) {
+                mobileDrawer.classList.remove('open');
+                mobileBtn.setAttribute('aria-expanded', 'false');
+                mobileBtn.focus();
+            }
+        });
     }
 
     const modal = document.getElementById('cv-confirm-modal');
