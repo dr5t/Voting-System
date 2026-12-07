@@ -8,6 +8,7 @@ use App\Models\Election;
 use App\Models\ElectionVoter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class VoterCardTest extends TestCase
@@ -19,7 +20,7 @@ class VoterCardTest extends TestCase
         $user = User::factory()->create([
             'email' => $email,
             'student_id' => $role === User::ROLE_VOTER ? 'ST-'.random_int(1000, 9999) : null,
-            'password' => 'PassWord123!',
+            'password' => Str::password(16),
             'is_approved' => $approved,
         ]);
         $user->role = $role;

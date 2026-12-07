@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CampusVoteEnhancementsTest extends TestCase
@@ -22,7 +23,7 @@ class CampusVoteEnhancementsTest extends TestCase
     {
         $admin = User::factory()->create([
             'email' => $email,
-            'password' => 'AdminPass123!',
+            'password' => Str::password(16),
             'is_approved' => true,
         ]);
         $admin->role = User::ROLE_ADMIN;
@@ -36,7 +37,7 @@ class CampusVoteEnhancementsTest extends TestCase
         $voter = User::factory()->create([
             'name' => $name,
             'email' => $email,
-            'password' => 'VoterPass123!',
+            'password' => Str::password(16),
             'is_approved' => $approved,
         ]);
         $voter->role = User::ROLE_VOTER;

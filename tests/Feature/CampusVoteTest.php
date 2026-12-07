@@ -11,17 +11,18 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class CampusVoteTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makeAdmin(string $email = 'admin@campus.edu'): User
+    private function makeAdmin(string $email = 'admin@campus.edu', ?string $secret = null): User
     {
         $admin = User::factory()->create([
             'email' => $email,
-            'password' => 'AdminPass123!',
+            'password' => $secret ?? Str::password(16),
             'is_approved' => true,
         ]);
         $admin->role = User::ROLE_ADMIN;
@@ -30,11 +31,11 @@ class CampusVoteTest extends TestCase
         return $admin;
     }
 
-    private function makeVoter(string $email = 'voter@campus.edu', bool $approved = true): User
+    private function makeVoter(string $email = 'voter@campus.edu', bool $approved = true, ?string $secret = null): User
     {
         $voter = User::factory()->create([
             'email' => $email,
-            'password' => 'VoterPass123!',
+            'password' => $secret ?? Str::password(16),
             'is_approved' => $approved,
         ]);
         $voter->role = User::ROLE_VOTER;
@@ -43,12 +44,16 @@ class CampusVoteTest extends TestCase
         return $voter;
     }
 
-    public function test_create_admin_artisan_command_creates_admin(): void
+    public function test_create_admin_artisan_command_enforces_minimum_12_char_password(): void
     {
+        $validSecret = Str::password(14);
+        $shortSecret = Str::random(11);
+        $longSecret = Str::password(32);
+
         $this->artisan('campusvote:create-admin', [
             '--name' => 'Chief Election Officer',
             '--email' => 'ceo@campus.edu',
-            '--password' => '1234',
+            '--password' => $validSecret,
         ])->assertExitCode(0);
 
         $this->assertDatabaseHas('users', [
@@ -58,65 +63,78 @@ class CampusVoteTest extends TestCase
         ]);
 
         $this->artisan('campusvote:create-admin', [
-            '--name' => 'Short Pass',
-            '--email' => 'short@campus.edu',
-            '--password' => '123',
-        ])->assertExitCode(1);
+            '--name' => 'Long Pass Officer',
+            '--email' => 'longceo@campus.edu',
+            '--password' => $longSecret,
+        ])->assertExitCode(0);
 
         $this->artisan('campusvote:create-admin', [
-            '--name' => 'Long Pass',
-            '--email' => 'long@campus.edu',
-            '--password' => '12345678901',
+            '--name' => 'Short Pass',
+            '--email' => 'short@campus.edu',
+            '--password' => $shortSecret,
         ])->assertExitCode(1);
     }
 
-    public function test_password_allows_4_to_10_arbitrary_chars_and_rejects_outside_range(): void
+    public function test_password_policy_requires_at_least_12_chars_with_no_max_and_allows_legacy_login(): void
     {
         $admin = $this->makeAdmin();
+        $tooShort = Str::random(11);
+        $exact12 = Str::password(12);
+        $long40 = Str::password(40);
 
         $this->post('/register', [
             'name' => 'Too Short',
             'email' => 'tooshort@campus.edu',
-            'password' => 'abc',
-            'password_confirmation' => 'abc',
+            'password' => $tooShort,
+            'password_confirmation' => $tooShort,
         ])->assertSessionHasErrors('password');
 
         $this->post('/register', [
-            'name' => 'Too Long',
-            'email' => 'toolong@campus.edu',
-            'password' => 'abcdefghijk',
-            'password_confirmation' => 'abcdefghijk',
-        ])->assertSessionHasErrors('password');
-
-        $this->post('/register', [
-            'name' => 'Digits Only',
-            'email' => 'digits@campus.edu',
-            'password' => '9087',
-            'password_confirmation' => '9087',
+            'name' => 'Valid Voter',
+            'email' => 'valid12@campus.edu',
+            'password' => $exact12,
+            'password_confirmation' => $exact12,
         ])->assertRedirect(route('login'));
 
         $this->actingAs($admin)
             ->post('/admin/voters', [
-                'name' => 'Mixed Chars',
-                'email' => 'mixed@campus.edu',
-                'password' => 'a@12#z',
+                'name' => 'Short Admin Voter',
+                'email' => 'shortvoter@campus.edu',
+                'password' => $tooShort,
+            ])
+            ->assertSessionHasErrors('password');
+
+        $this->actingAs($admin)
+            ->post('/admin/voters', [
+                'name' => 'Long Passphrase Voter',
+                'email' => 'longvoter@campus.edu',
+                'password' => $long40,
             ])
             ->assertRedirect(route('admin.voters.index'));
 
-        $this->assertDatabaseHas('users', ['email' => 'digits@campus.edu']);
-        $this->assertDatabaseHas('users', ['email' => 'mixed@campus.edu']);
+        $legacySecret = Str::random(8);
+        $legacyVoter = $this->makeVoter('legacy@campus.edu', true, $legacySecret);
+
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'email' => $legacyVoter->email,
+            'password' => $legacySecret,
+        ])->assertRedirect(route('voter.dashboard'));
+        $this->assertAuthenticatedAs($legacyVoter);
     }
 
     public function test_self_registered_voter_requires_admin_approval_before_login(): void
     {
         $admin = $this->makeAdmin();
+        $voterSecret = Str::password(16);
 
         $this->post('/register', [
             'name' => 'Pending Student',
             'student_id' => 'CV-2026-99',
             'email' => 'pending@campus.edu',
-            'password' => 'Student123',
-            'password_confirmation' => 'Student123',
+            'password' => $voterSecret,
+            'password_confirmation' => $voterSecret,
         ])->assertRedirect(route('login'));
 
         $voter = User::query()->where('email', 'pending@campus.edu')->firstOrFail();
@@ -124,7 +142,7 @@ class CampusVoteTest extends TestCase
 
         $this->post('/login', [
             'email' => 'pending@campus.edu',
-            'password' => 'Student123',
+            'password' => $voterSecret,
         ])->assertSessionHasErrors('email');
         $this->assertGuest();
 
@@ -138,7 +156,7 @@ class CampusVoteTest extends TestCase
 
         $this->post('/login', [
             'email' => 'pending@campus.edu',
-            'password' => 'Student123',
+            'password' => $voterSecret,
         ])->assertRedirect(route('voter.dashboard'));
         $this->assertAuthenticatedAs($voter);
 
@@ -155,19 +173,21 @@ class CampusVoteTest extends TestCase
 
     public function test_login_throttling_and_role_protection(): void
     {
-        $voter = $this->makeVoter('student1@campus.edu');
+        $correctSecret = Str::password(16);
+        $wrongSecret = Str::password(16);
+        $voter = $this->makeVoter('student1@campus.edu', true, $correctSecret);
         $admin = $this->makeAdmin('admin1@campus.edu');
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/login', [
                 'email' => 'student1@campus.edu',
-                'password' => 'wrong-password',
+                'password' => $wrongSecret,
             ])->assertSessionHasErrors('email');
         }
 
         $throttled = $this->post('/login', [
             'email' => 'student1@campus.edu',
-            'password' => 'VoterPass123!',
+            'password' => $correctSecret,
         ]);
         $throttled->assertSessionHasErrors('email');
         $this->assertGuest();

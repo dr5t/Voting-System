@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class CreateAdminCommand extends Command
 {
@@ -21,7 +22,7 @@ class CreateAdminCommand extends Command
     {
         $name = $this->option('name') ?: $this->ask('Administrator full name');
         $email = Str::lower(trim((string) ($this->option('email') ?: $this->ask('Administrator email'))));
-        $password = $this->option('password') ?: $this->secret('Administrator password (4 to 10 characters)');
+        $password = $this->option('password') ?: $this->secret('Administrator password (min 12 characters)');
 
         $validator = Validator::make([
             'name' => $name,
@@ -30,7 +31,7 @@ class CreateAdminCommand extends Command
         ], [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:4', 'max:10'],
+            'password' => ['required', 'string', Password::min(12)],
         ]);
 
         if ($validator->fails()) {

@@ -32,13 +32,13 @@
             </div>
 
             <div class="form-group">
-                <label for="password">Password (4 to 10 characters)</label>
-                <input id="password" type="password" name="password" minlength="4" maxlength="10" required autocomplete="new-password">
+                <label for="password">Password (minimum 12 characters)</label>
+                <input id="password" type="password" name="password" minlength="12" required autocomplete="new-password">
             </div>
 
             <div class="form-group">
                 <label for="password_confirmation">Confirm Password</label>
-                <input id="password_confirmation" type="password" name="password_confirmation" minlength="4" maxlength="10" required autocomplete="new-password">
+                <input id="password_confirmation" type="password" name="password_confirmation" minlength="12" required autocomplete="new-password">
             </div>
 
             <button type="submit" class="btn btn-lime" style="width: 100%;">Submit Registration</button>

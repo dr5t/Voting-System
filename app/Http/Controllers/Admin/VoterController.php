@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class VoterController extends Controller
@@ -51,7 +52,7 @@ class VoterController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'student_id' => ['nullable', 'string', 'max:50', 'unique:users,student_id'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:4', 'max:10'],
+            'password' => ['required', 'string', Password::min(12)],
         ]);
 
         $voter = DB::transaction(function () use ($request, $validated): User {
