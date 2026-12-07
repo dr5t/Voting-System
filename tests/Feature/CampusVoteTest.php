@@ -75,6 +75,15 @@ class CampusVoteTest extends TestCase
         ])->assertExitCode(1);
     }
 
+    public function test_admin_setup_command_does_not_prompt_when_an_admin_exists(): void
+    {
+        $this->makeAdmin();
+
+        $this->artisan('campusvote:create-admin')->assertExitCode(0);
+
+        $this->assertDatabaseCount('users', 1);
+    }
+
     public function test_password_policy_enforces_6_to_10_characters_and_allows_legacy_login(): void
     {
         $admin = $this->makeAdmin();
