@@ -1,0 +1,278 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AuditLog;
+use App\Models\Ballot;
+use App\Models\Candidate;
+use App\Models\Election;
+use App\Models\ElectionVoter;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class CampusVoteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function makeAdmin(string $email = 'admin@campus.edu'): User
+    {
+        $admin = User::factory()->create([
+            'email' => $email,
+            'password' => 'AdminPass123!',
+            'is_approved' => true,
+        ]);
+        $admin->role = User::ROLE_ADMIN;
+        $admin->save();
+
+        return $admin;
+    }
+
+    private function makeVoter(string $email = 'voter@campus.edu', bool $approved = true): User
+    {
+        $voter = User::factory()->create([
+            'email' => $email,
+            'password' => 'VoterPass123!',
+            'is_approved' => $approved,
+        ]);
+        $voter->role = User::ROLE_VOTER;
+        $voter->save();
+
+        return $voter;
+    }
+
+    public function test_create_admin_artisan_command_creates_admin(): void
+    {
+        $this->artisan('campusvote:create-admin', [
+            '--name' => 'Chief Election Officer',
+            '--email' => 'ceo@campus.edu',
+            '--password' => 'StrongPass123',
+        ])->assertExitCode(0);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'ceo@campus.edu',
+            'role' => User::ROLE_ADMIN,
+            'is_approved' => true,
+        ]);
+    }
+
+    public function test_self_registered_voter_requires_admin_approval_before_login(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->post('/register', [
+            'name' => 'Pending Student',
+            'student_id' => 'CV-2026-99',
+            'email' => 'pending@campus.edu',
+            'password' => 'Student123',
+            'password_confirmation' => 'Student123',
+        ])->assertRedirect(route('login'));
+
+        $voter = User::query()->where('email', 'pending@campus.edu')->firstOrFail();
+        $this->assertFalse($voter->is_approved);
+
+        $this->post('/login', [
+            'email' => 'pending@campus.edu',
+            'password' => 'Student123',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($admin)
+            ->post("/admin/voters/{$voter->id}/approve")
+            ->assertRedirect(route('admin.voters.index'));
+
+        $this->assertTrue($voter->fresh()->is_approved);
+
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'email' => 'pending@campus.edu',
+            'password' => 'Student123',
+        ])->assertRedirect(route('voter.dashboard'));
+        $this->assertAuthenticatedAs($voter);
+
+        $this->post('/logout');
+
+        $this->actingAs($admin)
+            ->post("/admin/voters/{$voter->id}/revoke")
+            ->assertRedirect(route('admin.voters.index'));
+
+        $this->actingAs($voter->fresh())
+            ->get('/voter')
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_login_throttling_and_role_protection(): void
+    {
+        $voter = $this->makeVoter('student1@campus.edu');
+        $admin = $this->makeAdmin('admin1@campus.edu');
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'email' => 'student1@campus.edu',
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $throttled = $this->post('/login', [
+            'email' => 'student1@campus.edu',
+            'password' => 'VoterPass123!',
+        ]);
+        $throttled->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->actingAs($voter)->get('/admin')->assertForbidden();
+        $this->actingAs($admin)->get('/voter')->assertForbidden();
+    }
+
+    public function test_admin_can_manage_election_before_voting_and_cannot_edit_after_open(): void
+    {
+        $admin = $this->makeAdmin();
+
+        $this->actingAs($admin)->post('/admin/elections', [
+            'title' => 'Senate Election 2026',
+            'description' => 'Vote for senate.',
+            'starts_at' => now()->addHours(2)->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'result_visibility' => Election::VISIBILITY_AFTER_CLOSE,
+        ])->assertRedirect();
+
+        $election = Election::query()->firstOrFail();
+        $this->assertSame('draft', $election->effectiveStatus());
+
+        $this->actingAs($admin)->post("/admin/elections/{$election->id}/candidates", [
+            'name' => 'Alice <script>alert(1)</script>',
+            'department' => 'CSE',
+            'manifesto' => 'Open labs.',
+        ])->assertRedirect();
+
+        $candidate = Candidate::query()->firstOrFail();
+
+        $this->actingAs($admin)->get("/admin/elections/{$election->id}")
+            ->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertSee('IST');
+
+        $this->actingAs($admin)->post("/admin/elections/{$election->id}/open", [
+            'immediate' => 1,
+        ])->assertRedirect();
+
+        $election->refresh();
+        $this->assertSame('open', $election->effectiveStatus());
+
+        $this->actingAs($admin)->put("/admin/elections/{$election->id}", [
+            'title' => 'Tampered Title',
+            'description' => 'Updated',
+            'starts_at' => now()->format('Y-m-d\TH:i'),
+            'ends_at' => now()->addDays(3)->format('Y-m-d\TH:i'),
+            'result_visibility' => Election::VISIBILITY_ALWAYS,
+        ])->assertSessionHasErrors('election');
+
+        $this->actingAs($admin)->put("/admin/elections/{$election->id}/candidates/{$candidate->id}", [
+            'name' => 'Changed Name',
+        ])->assertSessionHasErrors('candidate');
+
+        $this->actingAs($admin)->delete("/admin/elections/{$election->id}/candidates/{$candidate->id}")
+            ->assertSessionHasErrors('candidate');
+
+        $this->assertDatabaseHas('elections', ['id' => $election->id, 'title' => 'Senate Election 2026']);
+        $this->assertDatabaseHas('candidates', ['id' => $candidate->id, 'name' => 'Alice <script>alert(1)</script>']);
+    }
+
+    public function test_ballot_privacy_my_votes_and_manual_result_release(): void
+    {
+        $admin = $this->makeAdmin();
+        $eligibleVoter = $this->makeVoter('eligible@campus.edu');
+        $ineligibleVoter = $this->makeVoter('other@campus.edu');
+
+        $election = Election::query()->create([
+            'title' => 'Sports Secretary',
+            'description' => 'Campus sports secretary vote.',
+            'starts_at' => now()->subMinute(),
+            'ends_at' => now()->addHour(),
+            'status' => Election::STATUS_ACTIVE,
+            'result_visibility' => Election::VISIBILITY_MANUAL_AFTER_CLOSE,
+            'created_by' => $admin->id,
+        ]);
+
+        $candA = Candidate::query()->create([
+            'election_id' => $election->id,
+            'name' => 'Candidate Alpha',
+            'display_order' => 1,
+        ]);
+
+        $candB = Candidate::query()->create([
+            'election_id' => $election->id,
+            'name' => 'Candidate Beta',
+            'display_order' => 2,
+        ]);
+
+        $this->actingAs($admin)->post("/admin/elections/{$election->id}/voters", [
+            'user_ids' => [$eligibleVoter->id],
+        ])->assertRedirect();
+
+        $this->assertFalse(Schema::hasColumn('ballots', 'user_id'));
+        $this->assertFalse(Schema::hasColumn('ballots', 'created_at'));
+
+        $this->actingAs($ineligibleVoter)
+            ->get("/voter/elections/{$election->id}")
+            ->assertForbidden();
+
+        $this->actingAs($ineligibleVoter)
+            ->post("/voter/elections/{$election->id}/vote", ['candidate_id' => $candA->id])
+            ->assertSessionHasErrors('vote');
+
+        $this->actingAs($eligibleVoter)
+            ->post("/voter/elections/{$election->id}/vote", ['candidate_id' => $candA->id])
+            ->assertRedirect("/voter/elections/{$election->id}/confirmation");
+
+        $this->actingAs($eligibleVoter)
+            ->get("/voter/elections/{$election->id}/confirmation")
+            ->assertOk()
+            ->assertSee('Your Vote Has Been Recorded')
+            ->assertSee('CV-')
+            ->assertDontSee('Candidate Alpha');
+
+        $this->actingAs($eligibleVoter)
+            ->get('/voter/my-votes')
+            ->assertOk()
+            ->assertSee('Sports Secretary')
+            ->assertSee('Vote Recorded')
+            ->assertDontSee('Candidate Alpha');
+
+        $this->actingAs($eligibleVoter)
+            ->post("/voter/elections/{$election->id}/vote", ['candidate_id' => $candB->id])
+            ->assertSessionHasErrors('vote');
+
+        $this->assertSame(1, Ballot::query()->where('election_id', $election->id)->count());
+
+        $this->actingAs($admin)
+            ->post("/admin/elections/{$election->id}/close")
+            ->assertRedirect();
+
+        $this->actingAs($eligibleVoter)
+            ->get("/voter/elections/{$election->id}")
+            ->assertOk()
+            ->assertSee('Results are currently hidden');
+
+        $this->actingAs($admin)
+            ->post("/admin/elections/{$election->id}/release-results")
+            ->assertRedirect();
+
+        $this->actingAs($eligibleVoter)
+            ->get("/voter/elections/{$election->id}")
+            ->assertOk()
+            ->assertSee('100.0%')
+            ->assertSee('Candidate Alpha');
+
+        $auditSummaryDump = AuditLog::query()->pluck('summary')->implode(' ');
+        $this->assertStringNotContainsString('Candidate Alpha', $auditSummaryDump);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'election.results_released']);
+
+        $this->expectException(QueryException::class);
+        $candA->delete();
+    }
+}

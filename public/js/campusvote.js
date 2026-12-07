@@ -1,0 +1,235 @@
+(() => {
+    const STORAGE_KEY = 'campusvote_sound_enabled';
+    let audioCtx = null;
+
+    const isSoundEnabled = () => {
+        try {
+            return localStorage.getItem(STORAGE_KEY) === '1';
+        } catch {
+            return false;
+        }
+    };
+
+    const setSoundEnabled = (enabled) => {
+        try {
+            localStorage.setItem(STORAGE_KEY, enabled ? '1' : '0');
+        } catch {
+        }
+        document.querySelectorAll('[data-sound-toggle]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+            const label = btn.querySelector('[data-sound-label]');
+            if (label) {
+                label.textContent = enabled ? 'Sound: On' : 'Sound: Off';
+            }
+        });
+    };
+
+    const playClickSound = () => {
+        if (!isSoundEnabled()) {
+            return;
+        }
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+            return;
+        }
+
+        try {
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(190, now + 0.022);
+
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1400, now);
+
+            gain.gain.setValueAtTime(0.055, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.026);
+        } catch {
+        }
+    };
+
+    setSoundEnabled(isSoundEnabled());
+
+    document.querySelectorAll('[data-sound-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const next = !isSoundEnabled();
+            setSoundEnabled(next);
+            if (next) {
+                playClickSound();
+            }
+        });
+    });
+
+    const pressableSelector = '.btn:not(:disabled), .nav-pill';
+
+    document.addEventListener('pointerdown', (e) => {
+        const el = e.target.closest(pressableSelector);
+        if (el) {
+            el.classList.add('is-pressed');
+        }
+    });
+
+    const clearPressed = () => {
+        document.querySelectorAll('.is-pressed').forEach((el) => el.classList.remove('is-pressed'));
+    };
+
+    document.addEventListener('pointerup', clearPressed);
+    document.addEventListener('pointercancel', clearPressed);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== ' ' && e.key !== 'Enter') {
+            return;
+        }
+        const el = document.activeElement?.closest?.(pressableSelector);
+        if (el) {
+            el.classList.add('is-pressed');
+        }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+            clearPressed();
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        const toggle = e.target.closest('[data-sound-toggle]');
+        if (toggle) {
+            return;
+        }
+        const el = e.target.closest('.btn:not(:disabled), .nav-pill, .ballot-option');
+        if (el) {
+            playClickSound();
+        }
+    });
+
+    const mobileBtn = document.querySelector('[data-mobile-menu-btn]');
+    const mobileDrawer = document.querySelector('[data-mobile-drawer]');
+    if (mobileBtn && mobileDrawer) {
+        mobileBtn.addEventListener('click', () => {
+            const open = mobileDrawer.classList.toggle('open');
+            mobileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
+
+    const modal = document.getElementById('cv-confirm-modal');
+    if (modal) {
+        const titleEl = modal.querySelector('[data-modal-title]');
+        const bodyEl = modal.querySelector('[data-modal-body]');
+        const confirmBtn = modal.querySelector('[data-modal-confirm]');
+        const cancelBtn = modal.querySelector('[data-modal-cancel]');
+        let pendingCallback = null;
+
+        const closeModal = () => {
+            modal.classList.remove('open');
+            modal.setAttribute('aria-hidden', 'true');
+            pendingCallback = null;
+        };
+
+        const openModal = ({ title, body, confirmLabel, onConfirm }) => {
+            titleEl.textContent = title || 'Confirm Action';
+            bodyEl.textContent = body || 'Are you sure you want to proceed?';
+            confirmBtn.textContent = confirmLabel || 'Confirm';
+            pendingCallback = onConfirm;
+            modal.classList.add('open');
+            modal.setAttribute('aria-hidden', 'false');
+            confirmBtn.focus();
+        };
+
+        cancelBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('open')) {
+                closeModal();
+            }
+        });
+
+        confirmBtn.addEventListener('click', () => {
+            const cb = pendingCallback;
+            closeModal();
+            if (typeof cb === 'function') {
+                cb();
+            }
+        });
+
+        document.querySelectorAll('form[data-confirm-body]').forEach((form) => {
+            form.addEventListener('submit', (e) => {
+                if (form.dataset.confirmed === '1') {
+                    return;
+                }
+                e.preventDefault();
+                openModal({
+                    title: form.dataset.confirmTitle || 'Confirm Action',
+                    body: form.dataset.confirmBody,
+                    confirmLabel: form.dataset.confirmLabel || 'Proceed',
+                    onConfirm: () => {
+                        form.dataset.confirmed = '1';
+                        form.submit();
+                    },
+                });
+            });
+        });
+
+        const ballotForm = document.querySelector('form[data-ballot-form]');
+        const reviewBtn = document.querySelector('[data-ballot-review]');
+        const reviewError = document.querySelector('[data-ballot-client-error]');
+        if (ballotForm && reviewBtn) {
+            reviewBtn.addEventListener('click', () => {
+                const selected = ballotForm.querySelector('input[name="candidate_id"]:checked');
+                if (!selected) {
+                    if (reviewError) {
+                        reviewError.textContent = 'Please select a candidate before reviewing your ballot.';
+                        reviewError.hidden = false;
+                    }
+                    return;
+                }
+                if (reviewError) {
+                    reviewError.hidden = true;
+                }
+                const candidateName = selected.dataset.candidateName || 'Selected Candidate';
+                openModal({
+                    title: 'Confirm Final Ballot',
+                    body: `You selected: ${candidateName}. Once submitted, your vote cannot be changed or resubmitted.`,
+                    confirmLabel: 'Submit Final Vote',
+                    onConfirm: () => {
+                        reviewBtn.disabled = true;
+                        reviewBtn.setAttribute('aria-busy', 'true');
+                        ballotForm.submit();
+                    },
+                });
+            });
+        }
+    }
+
+    document.querySelectorAll('form[data-loading-submit]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.setAttribute('aria-busy', 'true');
+            }
+        });
+    });
+})();

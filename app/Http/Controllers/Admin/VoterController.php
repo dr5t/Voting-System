@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Election;
+use App\Models\ElectionVoter;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+class VoterController extends Controller
+{
+    public function index(): View
+    {
+        $voters = User::query()
+            ->where('role', User::ROLE_VOTER)
+            ->withCount('electionParticipations')
+            ->orderBy('is_approved')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.voters.index', compact('voters'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'student_id' => ['nullable', 'string', 'max:50', 'unique:users,student_id'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', Password::min(8)->letters()->numbers()],
+        ]);
+
+        $voter = new User([
+            'name' => trim($validated['name']),
+            'student_id' => isset($validated['student_id']) && trim($validated['student_id']) !== '' ? trim($validated['student_id']) : null,
+            'email' => Str::lower(trim($validated['email'])),
+            'password' => $validated['password'],
+        ]);
+        $voter->role = User::ROLE_VOTER;
+        $voter->is_approved = true;
+        $voter->email_verified_at = now();
+        $voter->save();
+
+        AuditLog::record(
+            $request->user(),
+            'voter.registered',
+            "Registered approved voter account #{$voter->id}",
+            User::class,
+            $voter->id,
+            ['email' => $voter->email],
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.voters.index')
+            ->with('status', "Voter account created and approved for {$voter->name}.");
+    }
+
+    public function approve(Request $request, User $voter): RedirectResponse
+    {
+        abort_unless($voter->isVoter(), 404);
+
+        $voter->is_approved = true;
+        $voter->email_verified_at ??= now();
+        $voter->save();
+
+        AuditLog::record(
+            $request->user(),
+            'voter.approved',
+            "Approved voter account #{$voter->id}",
+            User::class,
+            $voter->id,
+            ['email' => $voter->email],
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.voters.index')
+            ->with('status', "Approved {$voter->name} ({$voter->email}).");
+    }
+
+    public function revoke(Request $request, User $voter): RedirectResponse
+    {
+        abort_unless($voter->isVoter(), 404);
+
+        $voter->is_approved = false;
+        $voter->save();
+
+        AuditLog::record(
+            $request->user(),
+            'voter.approval_revoked',
+            "Revoked approval for voter account #{$voter->id}",
+            User::class,
+            $voter->id,
+            ['email' => $voter->email],
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.voters.index')
+            ->with('status', "Revoked approval for {$voter->name}.");
+    }
+
+    public function assign(Request $request, Election $election): RedirectResponse
+    {
+        Gate::authorize('manageVoters', $election);
+
+        if ($election->effectiveStatus() === 'closed') {
+            return redirect()
+                ->route('admin.elections.show', $election)
+                ->withErrors(['voter' => 'Cannot modify voter eligibility after an election has closed.']);
+        }
+
+        $validated = $request->validate([
+            'user_ids' => ['required', 'array', 'min:1'],
+            'user_ids.*' => ['integer', 'exists:users,id'],
+        ]);
+
+        $eligibleIds = User::query()
+            ->where('role', User::ROLE_VOTER)
+            ->where('is_approved', true)
+            ->whereIn('id', $validated['user_ids'])
+            ->pluck('id');
+
+        $added = 0;
+
+        foreach ($eligibleIds as $userId) {
+            $record = ElectionVoter::query()->firstOrCreate(
+                ['election_id' => $election->id, 'user_id' => $userId],
+                ['has_voted' => false]
+            );
+
+            if ($record->wasRecentlyCreated) {
+                $added++;
+            }
+        }
+
+        AuditLog::record(
+            $request->user(),
+            'voter.eligibility_added',
+            "Added {$added} eligible voter(s) to election #{$election->id}",
+            Election::class,
+            $election->id,
+            ['added_count' => $added],
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.elections.show', $election)
+            ->with('status', "{$added} approved voter(s) marked eligible for this election.");
+    }
+
+    public function remove(Request $request, Election $election, ElectionVoter $electionVoter): RedirectResponse
+    {
+        Gate::authorize('manageVoters', $election);
+        abort_if($electionVoter->election_id !== $election->id, 404);
+
+        if ($election->effectiveStatus() === 'closed' || $electionVoter->has_voted) {
+            return redirect()
+                ->route('admin.elections.show', $election)
+                ->withErrors(['voter' => 'Cannot remove a voter who has already voted or from a closed election.']);
+        }
+
+        $userId = $electionVoter->user_id;
+        $electionVoter->delete();
+
+        AuditLog::record(
+            $request->user(),
+            'voter.eligibility_removed',
+            "Removed eligibility for user #{$userId} in election #{$election->id}",
+            Election::class,
+            $election->id,
+            ['user_id' => $userId],
+            $request->ip()
+        );
+
+        return redirect()
+            ->route('admin.elections.show', $election)
+            ->with('status', 'Voter eligibility removed.');
+    }
+}
