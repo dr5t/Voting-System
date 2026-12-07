@@ -740,21 +740,24 @@ th {
     animation: popIn 140ms ease;
 }
 
-.footer {
+.top-status-bar {
     display: flex;
-    justify-content: flex-end;
     align-items: center;
-    padding: 1.25rem 0 0.5rem;
-    margin-top: 1.5rem;
-    border-top: 2px solid var(--ink);
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.15rem;
 }
 
-.footer-clock {
+.public-header-right {
+    justify-content: flex-end;
+}
+
+.top-clock {
     display: inline-flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.15rem;
-    padding: 0.55rem 0.9rem;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.45rem 0.85rem;
     background: var(--cream-card);
     border: 2px solid var(--ink);
     border-radius: var(--radius-md);
@@ -763,27 +766,67 @@ th {
     font-variant-numeric: tabular-nums;
 }
 
-.footer-clock-time {
-    font-size: 0.95rem;
+.top-clock-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--yellow);
+    border: 2px solid var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+    flex-shrink: 0;
+}
+
+.top-clock-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.top-clock-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.top-clock-time {
+    font-size: 0.96rem;
     font-weight: 800;
     color: var(--ink);
+    line-height: 1.15;
+}
+
+.top-clock-tz {
+    display: inline-block;
+    padding: 0.08rem 0.4rem;
+    background: var(--lime);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
     line-height: 1.2;
 }
 
-.footer-clock-date {
-    font-size: 0.8rem;
+.top-clock-date {
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--muted);
-    line-height: 1.2;
+    line-height: 1.15;
 }
 
 @media (max-width: 600px) {
-    .footer {
-        justify-content: flex-start;
+    .top-status-bar {
+        align-items: flex-start;
     }
 
-    .footer-clock {
-        align-items: flex-start;
+    .public-header-right {
+        justify-content: flex-start;
+        width: 100%;
     }
 }
 
@@ -1010,7 +1053,8 @@ th {
     .sidebar,
     .mobile-bar,
     .mobile-drawer,
-    .footer,
+    .top-status-bar,
+    .top-clock,
     .no-print,
     .modal-backdrop {
         display: none !important;

@@ -1,6 +1,8 @@
 (() => {
     const STORAGE_KEY = 'campusvote_sound_enabled';
     let audioCtx = null;
+    let clickNoiseBuffer = null;
+    let lastSoundAt = 0;
 
     const isSoundEnabled = () => {
         try {
@@ -24,10 +26,31 @@
         });
     };
 
+    const ensureNoiseBuffer = (ctx) => {
+        if (clickNoiseBuffer && clickNoiseBuffer.sampleRate === ctx.sampleRate) {
+            return clickNoiseBuffer;
+        }
+        const length = Math.max(1, Math.floor(ctx.sampleRate * 0.01));
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) {
+            const env = Math.pow(1 - i / length, 2.5);
+            data[i] = (Math.random() * 2 - 1) * env;
+        }
+        clickNoiseBuffer = buffer;
+        return buffer;
+    };
+
     const playClickSound = () => {
         if (!isSoundEnabled()) {
             return;
         }
+
+        const nowMs = Date.now();
+        if (nowMs - lastSoundAt < 65) {
+            return;
+        }
+        lastSoundAt = nowMs;
 
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) {
@@ -39,30 +62,40 @@
                 audioCtx = new AudioContextClass();
             }
             if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                audioCtx.resume().catch(() => {});
             }
 
             const now = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            const filter = audioCtx.createBiquadFilter();
 
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(520, now);
-            osc.frequency.exponentialRampToValueAtTime(190, now + 0.022);
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = ensureNoiseBuffer(audioCtx);
+            const bandpass = audioCtx.createBiquadFilter();
+            bandpass.type = 'bandpass';
+            bandpass.frequency.setValueAtTime(2200, now);
+            bandpass.Q.setValueAtTime(1.5, now);
 
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(1400, now);
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.085, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.009);
 
-            gain.gain.setValueAtTime(0.055, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+            noise.connect(bandpass);
+            bandpass.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(now);
 
-            osc.connect(filter);
-            filter.connect(gain);
-            gain.connect(audioCtx.destination);
+            const bodyOsc = audioCtx.createOscillator();
+            const bodyGain = audioCtx.createGain();
+            bodyOsc.type = 'sine';
+            bodyOsc.frequency.setValueAtTime(160, now);
+            bodyOsc.frequency.exponentialRampToValueAtTime(75, now + 0.005);
 
-            osc.start(now);
-            osc.stop(now + 0.026);
+            bodyGain.gain.setValueAtTime(0.035, now);
+            bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.006);
+
+            bodyOsc.connect(bodyGain);
+            bodyGain.connect(audioCtx.destination);
+            bodyOsc.start(now);
+            bodyOsc.stop(now + 0.007);
         } catch {
         }
     };
@@ -287,7 +320,7 @@
             const isoDate = `${parts.year}-${parts.month}-${parts.day}`;
             const isoDateTime = `${isoDate}T${parts.hour}:${parts.minute}:${parts.second}+05:30`;
 
-            clockTimeEl.textContent = `${timeFormatter.format(now).toUpperCase()} IST`;
+            clockTimeEl.textContent = timeFormatter.format(now).toUpperCase();
             clockTimeEl.setAttribute('datetime', isoDateTime);
             clockDateEl.textContent = dateFormatter.format(now);
             clockDateEl.setAttribute('datetime', isoDate);

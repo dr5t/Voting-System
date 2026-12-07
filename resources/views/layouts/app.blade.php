@@ -103,6 +103,13 @@
         </aside>
 
         <main id="main-content" class="main-area" tabindex="-1">
+            <div class="top-status-bar no-print">
+                <div class="top-status-context">
+                    <span class="badge badge-lime">CampusVote Portal</span>
+                </div>
+                @include('partials.top-clock')
+            </div>
+
             @if(session('status'))
                 <div class="alert alert-success" role="status" aria-live="polite">{{ session('status') }}</div>
             @endif
@@ -119,8 +126,6 @@
             @endif
 
             @yield('content')
-
-            @include('partials.footer')
         </main>
     </div>
 @else
@@ -134,7 +139,8 @@
                 </div>
             </a>
 
-            <div class="actions-row">
+            <div class="actions-row public-header-right">
+                @include('partials.top-clock')
                 <button type="button" class="btn btn-cream btn-sm" data-sound-toggle aria-pressed="false">
                     <span data-sound-label>Sound: Off</span>
                 </button>
@@ -163,8 +169,6 @@
 
             @yield('content')
         </main>
-
-        @include('partials.footer')
     </div>
 @endauth
 
